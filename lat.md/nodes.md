@@ -87,7 +87,7 @@ Get Stages' `pipelineId` is a dynamic dropdown filled by the node's `getPipeline
 
 Every deal operation requires `pipelineId` as a separate top-level field since deals are always addressed relative to a pipeline, not as a flat `/deals/:id` resource. It's a dynamic dropdown (node's `getPipelines` loader) in every deal operation file, and the `stageId` fields on Create and Move are stage dropdowns (`getStages`) with `loadOptionsDependsOn: ['pipelineId']` so they re-fetch when the pipeline changes; Move's `targetPipelineId` is a pipeline dropdown too.
 
-Create's "Close Existing Deal" option sends `closeExistingDeal: 'won' | 'lost'`: a contact can have only one open deal, and the API refuses a second with 409 unless the current one is closed first. It replaced a `force` flag that chatagent-api still accepts in its schema but never reads. Create and Update no longer send `companyId`, which the API strips because a deal's company now comes from its contact.
+Create's "Close Existing Deal" option sends `closeExistingDeal: 'won' | 'lost'`: a contact can have only one open deal, and the API refuses a second with 409 unless the current one is closed first. It replaced a `force` flag that chatagent-api ignores. Create and Update no longer send `companyId`, which the API strips because a deal's company now comes from its contact.
 
 Move's Additional Fields send `lostReasonId` (a dropdown from the node's `getLostReasons` loader, `GET /deal-lost-reasons?pipelineId=`, for the target pipeline when one is set, since the API rejects another pipeline's reason), `lostReason` and `lostReasonDetail`, so a move into a lost stage records why.
 
@@ -95,7 +95,7 @@ Move is a distinct operation rather than a field on Update, mirroring chatagent-
 
 Get Many uses cursor-based pagination (`{ items, hasMore, nextCursor }`), unlike Contact/Company's page-based pagination — its "Return All" `routing.operations.pagination` follows `nextCursor` while `hasMore` is true, instead of incrementing a `page` number.
 
-Add Note, Create Task and Get Activities use `/pipelines/:pipelineId/deals/:dealId/activities`. The two writes fix `activityType` (`note` or `task`) in the operation's request body and send only keys the API's strict schema accepts; Create Task converts Due At to UTC because the API rejects other offsets. The third type, `activity`, needs a template, its version and a request key, so it is not exposed.
+Add Note, Create Task and Get Activities use `/pipelines/:pipelineId/deals/:dealId/activities`. The two writes fix `activityType` (`note` or `task`) in the operation's request body and send only keys the API's strict schema accepts; Create Task converts Due At to UTC because the API rejects other offsets.
 
 Automation rules are not covered.
 

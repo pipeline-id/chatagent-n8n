@@ -169,6 +169,7 @@ export const contactGetManyDescription: INodeProperties[] = [
 					{ name: 'Created At', value: 'createdAt' },
 					{ name: 'Display Name', value: 'displayName' },
 					{ name: 'Email', value: 'email' },
+					{ name: 'Last Chat', value: 'lastChatAt' },
 					{ name: 'Last Deal Activity', value: 'lastDealActivityAt' },
 					{ name: 'Phone', value: 'phone' },
 					{ name: 'Updated At', value: 'updatedAt' },
