@@ -66,21 +66,4 @@ export const dealGetActivitiesDescription: INodeProperties[] = [
 			},
 		},
 	},
-	{
-		displayName: 'Include Logged Activities',
-		name: 'includeLoggedActivities',
-		type: 'boolean',
-		default: false,
-		displayOptions: {
-			show: showOnlyForDealGetActivities,
-		},
-		description: 'Whether to also return logged work activities, such as calls and visits, besides notes and tasks',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'includeLoggedActivities',
-				value: '={{ $value ? "true" : "false" }}',
-			},
-		},
-	},
 ];
