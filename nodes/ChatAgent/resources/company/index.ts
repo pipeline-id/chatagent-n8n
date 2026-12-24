@@ -8,6 +8,7 @@ import { companyCreateAddressDescription } from './createAddress';
 import { companyGetAddressesDescription } from './getAddresses';
 import { companyUpdateAddressDescription } from './updateAddress';
 import { companyDeleteAddressDescription } from './deleteAddress';
+import { companyUpsertDescription } from './upsert';
 
 const showOnlyForCompanies = {
 	resource: ['company'],
@@ -41,7 +42,7 @@ export const companyDescription: INodeProperties[] = [
 				value: 'create',
 				action: 'Create company',
 				description:
-					'Create a new company. Always check Get Many with the Search filter for an existing company (by name or domain) first — this operation has no dedupe/upsert, so calling it again creates a second company.',
+					'Create a new company. This always inserts, so calling it again creates a second company — use Create or Update (Upsert) to sync companies by domain or name without duplicates.',
 				routing: {
 					request: {
 						method: 'POST',
@@ -99,10 +100,23 @@ export const companyDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Create or Update',
+				value: 'upsert',
+				action: 'Create or update company',
+				description: 'Create a new record, or update the current one if it already exists (upsert)',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/companies/upsert',
+					},
+					...unwrapData,
+				},
+			},
+			{
 				name: 'Delete',
 				value: 'delete',
 				action: 'Delete company',
-				description: 'Delete a company',
+				description: 'Delete a company permanently',
 				routing: {
 					request: {
 						method: 'DELETE',
@@ -185,4 +199,5 @@ export const companyDescription: INodeProperties[] = [
 	...companyGetAddressesDescription,
 	...companyUpdateAddressDescription,
 	...companyDeleteAddressDescription,
+	...companyUpsertDescription,
 ];

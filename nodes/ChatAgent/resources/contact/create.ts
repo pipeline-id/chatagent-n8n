@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { JSON_BODY_VALUE } from '../../shared/jsonBody';
 
 const showOnlyForContactCreate = {
 	operation: ['create'],
@@ -34,6 +35,20 @@ export const contactCreateDescription: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Allow Duplicate',
+				name: 'acknowledgeIdentityMatch',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to create the contact even when one with the same email or phone exists. Off: the API refuses with 409.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'acknowledgeIdentityMatch',
+					},
+				},
+			},
+			{
 				displayName: 'Avatar URL',
 				name: 'avatarUrl',
 				type: 'string',
@@ -66,6 +81,7 @@ export const contactCreateDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'customFields',
+						value: JSON_BODY_VALUE,
 					},
 				},
 			},
@@ -73,7 +89,7 @@ export const contactCreateDescription: INodeProperties[] = [
 				displayName: 'Email',
 				name: 'email',
 				type: 'string',
-				placeholder: 'name@email.com',
+				placeholder: 'e.g. name@email.com',
 				default: '',
 				routing: {
 					send: {
@@ -86,6 +102,8 @@ export const contactCreateDescription: INodeProperties[] = [
 				displayName: 'Phone',
 				name: 'phone',
 				type: 'string',
+				placeholder: 'e.g. +6281234567890',
+				description: 'Phone in E.164 format: + and country code, no spaces',
 				default: '',
 				routing: {
 					send: {

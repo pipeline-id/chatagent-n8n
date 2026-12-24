@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { JSON_BODY_VALUE } from '../../shared/jsonBody';
 import { idField } from '../../shared/idLocator';
 
 const showOnlyForCompanyUpdateAddress = {
@@ -141,6 +142,7 @@ export const companyUpdateAddressDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'metadata',
+						value: JSON_BODY_VALUE,
 					},
 				},
 			},

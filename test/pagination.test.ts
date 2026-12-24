@@ -1,84 +1,98 @@
 import { describe, expect, it } from 'vitest';
-import { contactGetManyDescription } from '../nodes/ChatAgent/resources/contact/getAll';
-import { dealGetManyDescription } from '../nodes/ChatAgent/resources/deal/getAll';
-import { conversationGetMessagesDescription } from '../nodes/ChatAgent/resources/conversation/getMessages';
+import type { INodeProperties } from 'n8n-workflow';
+import { ChatAgent } from '../nodes/ChatAgent/ChatAgent.node';
+import { CURSOR_PAGINATION, PAGE_PAGINATION } from '../nodes/ChatAgent/shared/pagination';
 
 /**
- * routing.operations.pagination expressions are evaluated by n8n's own
- * expression engine at runtime, not by this package's code. Rather than
- * re-implement an expression evaluator in tests (this repo's ESLint config
- * bans eval/`new Function` for exactly the reasons that would make such a
- * helper risky), each expression's exact source is asserted here, plus a
- * hand-written pure-JS mirror of its semantics — so a change to either the
- * expression string or the intended pagination behavior fails a test.
+ * The expressions run in n8n's engine, and this repo's lint rules ban eval, so
+ * each one is pinned as source next to a pure-JS mirror. The mirror is driven
+ * by `n8nGenericPagination`, a copy of the loop in n8n-core's routing-node.ts:
+ * `request` is evaluated before every call (the first included), and its `qs`
+ * replaces the original one.
  */
+type Qs = Record<string, unknown>;
+type Body = { data: Record<string, unknown> };
+type Pagination = { pagination: { properties: { continue: string; request: { qs: string } } } };
 
-function pagination(fields: unknown[]) {
-	const returnAll = (fields as Array<{ name: string; routing?: { operations?: { pagination?: unknown } } }>).find(
-		(f) => f.name === 'returnAll',
-	);
-	const p = returnAll?.routing?.operations?.pagination as {
-		properties: { continue: string; request: { qs: Record<string, string> } };
-	};
-	if (!p) throw new Error('Expected a pagination config on the returnAll field');
-	return p.properties;
+function n8nGenericPagination(
+	original: Qs,
+	nextQs: (request: { qs: Qs }, response: { body?: Body }) => Qs,
+	shouldContinue: (body: Body) => boolean,
+	api: (qs: Qs) => Body,
+): Qs[] {
+	const sent: Qs[] = [];
+	let response: { body?: Body } = {};
+	do {
+		const qs = nextQs({ qs: original }, response);
+		sent.push(qs);
+		if (sent.length > 10) throw new Error('endless pagination');
+		response = { body: api(qs) };
+	} while (shouldContinue(response.body!));
+	return sent;
 }
 
-describe('Contact/Company Get Many — page-based pagination', () => {
-	const { continue: continueExpr, request } = pagination(contactGetManyDescription);
+describe('page-based pagination (contacts, companies)', () => {
+	const { properties } = (PAGE_PAGINATION as unknown as Pagination).pagination;
 
-	it('continue expression checks page*limit < total', () => {
-		expect(continueExpr).toBe(
+	it('pins the expressions mirrored below', () => {
+		expect(properties.continue).toBe(
 			'={{ $response.body.data.page * $response.body.data.limit < $response.body.data.total }}',
+		);
+		expect(properties.request.qs).toBe(
+			'={{ ({ ...$request.qs, page: Number($response.body?.data?.page ?? 0) + 1 }) }}',
 		);
 	});
 
-	function continues(page: number, limit: number, total: number): boolean {
-		return page * limit < total;
-	}
+	const run = (total: number) =>
+		n8nGenericPagination(
+			{ limit: '100', search: 'ani' },
+			(request, response) => ({ ...request.qs, page: Number(response.body?.data?.page ?? 0) + 1 }),
+			({ data }) => Number(data.page) * Number(data.limit) < Number(data.total),
+			(qs) => ({ data: { page: Number(qs.page), limit: Number(qs.limit), total } }),
+		);
 
-	it('continues while page*limit < total', () => {
-		expect(continues(1, 100, 250)).toBe(true);
+	it('starts at page 1, advances to the last page and keeps the filters', () => {
+		expect(run(250)).toEqual([1, 2, 3].map((page) => ({ limit: '100', search: 'ani', page })));
 	});
 
-	it('stops once page*limit reaches total', () => {
-		expect(continues(3, 100, 250)).toBe(false);
-	});
-
-	it('page expression starts at 2, then increments the previous request page', () => {
-		expect(request.qs.page).toBe('={{ $request.qs.page ? Number($request.qs.page) + 1 : 2 }}');
-	});
-
-	function nextPage(previousRequestPage: number | undefined): number {
-		return previousRequestPage ? previousRequestPage + 1 : 2;
-	}
-
-	it('starts at page 2 on first continuation, then increments', () => {
-		expect(nextPage(undefined)).toBe(2);
-		expect(nextPage(2)).toBe(3);
+	it('makes one request when everything fits on a page', () => {
+		expect(run(100)).toHaveLength(1);
 	});
 });
 
-describe('Deal Get Many — cursor-based pagination', () => {
-	const { continue: continueExpr, request } = pagination(dealGetManyDescription);
+describe('cursor-based pagination (conversations, messages, deals, activities)', () => {
+	const { properties } = (CURSOR_PAGINATION as unknown as Pagination).pagination;
 
-	it('continue expression checks hasMore', () => {
-		expect(continueExpr).toBe('={{ $response.body.data.hasMore }}');
+	it('pins the expressions mirrored below', () => {
+		expect(properties.continue).toBe('={{ $response.body.data.hasMore }}');
+		expect(properties.request.qs).toBe(
+			'={{ ({ ...$request.qs, cursor: $response.body?.data?.nextCursor ?? undefined }) }}',
+		);
 	});
 
-	it('cursor expression re-sends nextCursor from the response, not a page number', () => {
-		expect(request.qs.cursor).toBe('={{ $response.body.data.nextCursor }}');
+	it('sends no cursor first, then follows nextCursor and keeps the filters', () => {
+		const next: Record<string, string | null> = { first: 'A', A: 'B', B: null };
+		const sent = n8nGenericPagination(
+			{ limit: '50', q: 'harga' },
+			(request, response) => ({ ...request.qs, cursor: response.body?.data?.nextCursor ?? undefined }),
+			({ data }) => Boolean(data.hasMore),
+			(qs) => {
+				const nextCursor = next[String(qs.cursor ?? 'first')];
+				return { data: { hasMore: nextCursor !== null, nextCursor } };
+			},
+		);
+		expect(sent).toEqual([undefined, 'A', 'B'].map((cursor) => ({ limit: '50', q: 'harga', cursor })));
 	});
 });
 
-describe('Conversation Get Messages — cursor-based pagination (same shape as Deal)', () => {
-	const { continue: continueExpr, request } = pagination(conversationGetMessagesDescription);
+describe('every Return All field', () => {
+	const fields = new ChatAgent().description.properties.filter((f: INodeProperties) => f.name === 'returnAll');
 
-	it('continue expression checks hasMore', () => {
-		expect(continueExpr).toBe('={{ $response.body.data.hasMore }}');
-	});
-
-	it('cursor expression re-sends nextCursor from the response', () => {
-		expect(request.qs.cursor).toBe('={{ $response.body.data.nextCursor }}');
-	});
+	it.each(fields.map((f) => [`${f.displayOptions?.show?.resource} ${f.displayOptions?.show?.operation}`, f] as const))(
+		'%s uses the shared pagination for its response shape',
+		(name, field) => {
+			const expected = /^(contact|company) /.test(name) ? PAGE_PAGINATION : CURSOR_PAGINATION;
+			expect(field.routing?.operations).toBe(expected);
+		},
+	);
 });

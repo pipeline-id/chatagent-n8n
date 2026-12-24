@@ -1,4 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { conversationSearchMessagesDescription } from './searchMessages';
+import { conversationAddNoteDescription } from './addNote';
 import { conversationGetDescription } from './get';
 import { conversationGetManyDescription } from './getAll';
 import { conversationGetMessagesDescription } from './getMessages';
@@ -38,9 +40,32 @@ export const conversationDescription: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Add Note',
+				value: 'addNote',
+				action: 'Add note to conversation',
+				description:
+					"Save a note to the activity history of the conversation's contact. Nothing is sent to the contact.",
+				routing: {
+					request: {
+						method: 'POST',
+						url: '=/conversations/{{encodeURIComponent(String($parameter.conversationId).trim())}}/notes',
+					},
+					output: {
+						postReceive: [
+							{
+								type: 'rootProperty',
+								properties: {
+									property: 'data',
+								},
+							},
+						],
+					},
+				},
+			},
+			{
 				name: 'Get',
 				value: 'get',
-				action: 'Get a conversation',
+				action: 'Get conversation',
 				description: 'Get a single conversation by ID',
 				routing: {
 					request: {
@@ -97,8 +122,9 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Send Message',
 				value: 'sendMessage',
-				action: 'Send a conversation message',
-				description: 'Send a text or internal-note message on a conversation',
+				action: 'Send conversation message',
+				description:
+					'Send a message on a conversation: a text to the contact, or an internal message only the team sees in the inbox',
 				routing: {
 					request: {
 						method: 'POST',
@@ -119,7 +145,7 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Update Status',
 				value: 'updateStatus',
-				action: 'Update a conversation status',
+				action: 'Update conversation status',
 				description: 'Change a conversation status (open/pending/resolved/closed)',
 				routing: {
 					request: {
@@ -132,7 +158,7 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Assign',
 				value: 'assign',
-				action: 'Assign a conversation',
+				action: 'Assign conversation',
 				description: 'Assign a conversation to a user, or unassign it',
 				routing: {
 					request: {
@@ -145,7 +171,7 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Claim',
 				value: 'claim',
-				action: 'Claim a conversation',
+				action: 'Claim conversation',
 				description: 'Assign an unassigned conversation to the current API user',
 				routing: {
 					request: {
@@ -158,7 +184,7 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Mark as Read',
 				value: 'markRead',
-				action: 'Mark a conversation as read',
+				action: 'Mark conversation as read',
 				description: 'Mark all unread messages in a conversation as read',
 				routing: {
 					request: {
@@ -171,7 +197,7 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Retry Message',
 				value: 'retryMessage',
-				action: 'Retry a conversation message',
+				action: 'Retry conversation message',
 				description: 'Re-send a previously failed outbound message',
 				routing: {
 					request: {
@@ -194,7 +220,7 @@ export const conversationDescription: INodeProperties[] = [
 			{
 				name: 'Get Unread Count',
 				value: 'unreadCount',
-				action: 'Get the unread conversation count',
+				action: 'Get unread conversation count',
 				description: 'Number of unread messages across the organization inbox',
 				routing: {
 					request: {
@@ -204,9 +230,32 @@ export const conversationDescription: INodeProperties[] = [
 					...unwrapData,
 				},
 			},
+			{
+				name: 'Search Messages',
+				value: 'searchMessages',
+				action: 'Search conversation messages',
+				description: 'Find messages containing a text across all conversations',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/conversations/search/messages',
+					},
+					output: {
+						postReceive: [
+							{
+								type: 'rootProperty',
+								properties: {
+									property: 'data.items',
+								},
+							},
+						],
+					},
+				},
+			},
 		],
 		default: 'getAll',
 	},
+	...conversationAddNoteDescription,
 	...conversationGetDescription,
 	...conversationGetManyDescription,
 	...conversationGetMessagesDescription,
@@ -217,4 +266,5 @@ export const conversationDescription: INodeProperties[] = [
 	...conversationMarkReadDescription,
 	...conversationRetryMessageDescription,
 	...conversationUnreadCountDescription,
+	...conversationSearchMessagesDescription,
 ];

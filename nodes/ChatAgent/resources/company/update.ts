@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { JSON_BODY_VALUE } from '../../shared/jsonBody';
 import { idField } from '../../shared/idLocator';
 
 const showOnlyForCompanyUpdate = {
@@ -27,6 +28,7 @@ export const companyUpdateDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'customFields',
+						value: JSON_BODY_VALUE,
 					},
 				},
 			},
@@ -46,7 +48,7 @@ export const companyUpdateDescription: INodeProperties[] = [
 				displayName: 'Email',
 				name: 'email',
 				type: 'string',
-				placeholder: 'name@email.com',
+				placeholder: 'e.g. name@email.com',
 				default: '',
 				routing: {
 					send: {
@@ -71,6 +73,8 @@ export const companyUpdateDescription: INodeProperties[] = [
 				displayName: 'Phone',
 				name: 'phone',
 				type: 'string',
+				placeholder: 'e.g. +6281234567890',
+				description: 'Phone in E.164 format: + and country code, no spaces',
 				default: '',
 				routing: {
 					send: {

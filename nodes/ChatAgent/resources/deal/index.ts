@@ -1,4 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { dealAddNoteDescription } from './addNote';
+import { dealCreateTaskDescription } from './createTask';
+import { dealGetActivitiesDescription } from './getActivities';
 import { dealCreateDescription } from './create';
 import { dealGetDescription } from './get';
 import { dealGetManyDescription } from './getAll';
@@ -36,7 +39,7 @@ export const dealDescription: INodeProperties[] = [
 			{
 				name: 'Create',
 				value: 'create',
-				action: 'Create a deal',
+				action: 'Create deal',
 				description: 'Create a new deal in a pipeline',
 				routing: {
 					request: {
@@ -49,7 +52,7 @@ export const dealDescription: INodeProperties[] = [
 			{
 				name: 'Get',
 				value: 'get',
-				action: 'Get a deal',
+				action: 'Get deal',
 				description: 'Get a single deal by ID',
 				routing: {
 					request: {
@@ -84,7 +87,7 @@ export const dealDescription: INodeProperties[] = [
 			{
 				name: 'Update',
 				value: 'update',
-				action: 'Update a deal',
+				action: 'Update deal',
 				description: 'Update an existing deal',
 				routing: {
 					request: {
@@ -97,7 +100,7 @@ export const dealDescription: INodeProperties[] = [
 			{
 				name: 'Move',
 				value: 'move',
-				action: 'Move a deal',
+				action: 'Move deal',
 				description: 'Move a deal to a different stage or pipeline',
 				routing: {
 					request: {
@@ -110,14 +113,64 @@ export const dealDescription: INodeProperties[] = [
 			{
 				name: 'Delete',
 				value: 'delete',
-				action: 'Delete a deal',
-				description: 'Delete a deal',
+				action: 'Delete deal',
+				description: 'Delete a deal permanently',
 				routing: {
 					request: {
 						method: 'DELETE',
 						url: '=/pipelines/{{encodeURIComponent(String($parameter.pipelineId).trim())}}/deals/{{encodeURIComponent(String($parameter.dealId).trim())}}',
 					},
 					...unwrapData,
+				},
+			},
+			{
+				name: 'Add Note',
+				value: 'addNote',
+				action: 'Add note to deal',
+				description: 'Save a note to the activity history of a deal',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '=/pipelines/{{encodeURIComponent(String($parameter.pipelineId).trim())}}/deals/{{encodeURIComponent(String($parameter.dealId).trim())}}/activities',
+						body: { activityType: 'note' },
+					},
+					...unwrapData,
+				},
+			},
+			{
+				name: 'Create Task',
+				value: 'createTask',
+				action: 'Create task on deal',
+				description: 'Create a follow-up task on a deal, optionally with a due date and an assignee',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '=/pipelines/{{encodeURIComponent(String($parameter.pipelineId).trim())}}/deals/{{encodeURIComponent(String($parameter.dealId).trim())}}/activities',
+						body: { activityType: 'task' },
+					},
+					...unwrapData,
+				},
+			},
+			{
+				name: 'Get Activities',
+				value: 'getActivities',
+				action: 'Get deal activities',
+				description: 'List the notes and tasks of a deal',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/pipelines/{{encodeURIComponent(String($parameter.pipelineId).trim())}}/deals/{{encodeURIComponent(String($parameter.dealId).trim())}}/activities',
+					},
+					output: {
+						postReceive: [
+							{
+								type: 'rootProperty',
+								properties: {
+									property: 'data.items',
+								},
+							},
+						],
+					},
 				},
 			},
 		],
@@ -129,4 +182,7 @@ export const dealDescription: INodeProperties[] = [
 	...dealUpdateDescription,
 	...dealMoveDescription,
 	...dealDeleteDescription,
+	...dealAddNoteDescription,
+	...dealCreateTaskDescription,
+	...dealGetActivitiesDescription,
 ];

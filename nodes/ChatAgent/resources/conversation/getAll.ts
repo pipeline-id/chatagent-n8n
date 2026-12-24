@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { CURSOR_PAGINATION } from '../../shared/pagination';
 
 const showOnlyForConversationGetMany = {
 	operation: ['getAll'],
@@ -22,19 +23,7 @@ export const conversationGetManyDescription: INodeProperties[] = [
 				property: 'limit',
 				value: '100',
 			},
-			operations: {
-				pagination: {
-					type: 'generic',
-					properties: {
-						continue: '={{ $response.body.data.hasMore }}',
-						request: {
-							qs: {
-								cursor: '={{ $response.body.data.nextCursor }}',
-							},
-						},
-					},
-				},
-			},
+			operations: CURSOR_PAGINATION,
 		},
 	},
 	{
@@ -96,6 +85,36 @@ export const conversationGetManyDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'channelAccountId',
+					},
+				},
+			},
+			{
+				displayName: 'Channel Type',
+				name: 'channelType',
+				type: 'options',
+				options: [
+					{ name: 'Instagram', value: 'instagram' },
+					{ name: 'Web Chat', value: 'web_chat' },
+					{ name: 'WhatsApp', value: 'whatsapp' },
+				],
+				default: 'whatsapp',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'channelType',
+					},
+				},
+			},
+			{
+				displayName: 'Contact ID',
+				name: 'contactId',
+				type: 'string',
+				default: '',
+				description: "Only return this contact's conversations",
+				routing: {
+					send: {
+						type: 'query',
+						property: 'contactId',
 					},
 				},
 			},

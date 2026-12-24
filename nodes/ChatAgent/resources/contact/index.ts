@@ -1,9 +1,11 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { contactGetDealsDescription } from './getDeals';
 import { contactCreateDescription } from './create';
 import { contactGetDescription } from './get';
 import { contactGetManyDescription } from './getAll';
 import { contactUpdateDescription } from './update';
 import { contactDeleteDescription } from './deleteContact';
+import { contactUpsertDescription } from './upsert';
 
 const showOnlyForContacts = {
 	resource: ['contact'],
@@ -37,7 +39,7 @@ export const contactDescription: INodeProperties[] = [
 				value: 'create',
 				action: 'Create contact',
 				description:
-					'Create a new contact. Always check Get Many with the Search filter for an existing contact (by email or phone) first — this operation has no dedupe/upsert, so calling it again creates a second contact.',
+					'Create a new contact. Fails with 409 when a contact with the same email or phone already exists — use Create or Update (Upsert) to sync records without duplicates.',
 				routing: {
 					request: {
 						method: 'POST',
@@ -95,14 +97,41 @@ export const contactDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Create or Update',
+				value: 'upsert',
+				action: 'Create or update contact',
+				description: 'Create a new record, or update the current one if it already exists (upsert)',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/contacts/upsert',
+					},
+					...unwrapData,
+				},
+			},
+			{
 				name: 'Delete',
 				value: 'delete',
 				action: 'Delete contact',
-				description: 'Delete a contact',
+				description:
+					'Delete a contact permanently. Fails with 409 when the contact still has conversations, deals or other records, unless Force is on.',
 				routing: {
 					request: {
 						method: 'DELETE',
 						url: '=/contacts/{{encodeURIComponent(String($parameter.contactId).trim())}}',
+					},
+					...unwrapData,
+				},
+			},
+			{
+				name: 'Get Deals',
+				value: 'getDeals',
+				action: 'Get contact deals',
+				description: 'List the deals of one contact across all pipelines',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/contacts/{{encodeURIComponent(String($parameter.contactId).trim())}}/deals',
 					},
 					...unwrapData,
 				},
@@ -115,4 +144,6 @@ export const contactDescription: INodeProperties[] = [
 	...contactGetManyDescription,
 	...contactUpdateDescription,
 	...contactDeleteDescription,
+	...contactUpsertDescription,
+	...contactGetDealsDescription,
 ];

@@ -74,6 +74,49 @@ export const dealMoveDescription: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Lost Reason',
+				name: 'lostReason',
+				type: 'string',
+				default: '',
+				description: 'Free-text lost reason, used when the target stage is a lost stage and no Lost Reason Name or ID is set',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'lostReason',
+					},
+				},
+			},
+			{
+				displayName: 'Lost Reason Detail',
+				name: 'lostReasonDetail',
+				type: 'string',
+				default: '',
+				description: 'Extra detail recorded with the lost reason',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'lostReasonDetail',
+					},
+				},
+			},
+			{
+				displayName: 'Lost Reason Name or ID',
+				name: 'lostReasonId',
+				type: 'options',
+				typeOptions: {
+					loadOptionsMethod: 'getLostReasons',
+					loadOptionsDependsOn: ['pipelineId', 'additionalFields.targetPipelineId'],
+				},
+				default: '',
+				description: 'Lost reason to record when the target stage is a lost stage. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'lostReasonId',
+					},
+				},
+			},
+			{
 				displayName: 'Target Pipeline Name or ID',
 				name: 'targetPipelineId',
 				type: 'options',

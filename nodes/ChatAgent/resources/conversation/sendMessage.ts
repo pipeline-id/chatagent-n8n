@@ -43,7 +43,7 @@ export const conversationSendMessageDescription: INodeProperties[] = [
 				type: 'options',
 				options: [
 					{ name: 'Text', value: 'text', description: 'Sent to the contact over the channel' },
-					{ name: 'Internal', value: 'internal', description: 'Internal note, not sent to the contact' },
+					{ name: 'Internal', value: 'internal', description: 'Internal message in the inbox thread, visible to the team only and not sent to the contact' },
 				],
 				default: 'text',
 				routing: {
