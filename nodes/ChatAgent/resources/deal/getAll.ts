@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { CURSOR_PAGINATION } from '../../shared/pagination';
 
 const showOnlyForDealGetMany = {
 	operation: ['getAll'],
@@ -37,19 +38,7 @@ export const dealGetManyDescription: INodeProperties[] = [
 				property: 'limit',
 				value: '100',
 			},
-			operations: {
-				pagination: {
-					type: 'generic',
-					properties: {
-						continue: '={{ $response.body.data.hasMore }}',
-						request: {
-							qs: {
-								cursor: '={{ $response.body.data.nextCursor }}',
-							},
-						},
-					},
-				},
-			},
+			operations: CURSOR_PAGINATION,
 		},
 	},
 	{

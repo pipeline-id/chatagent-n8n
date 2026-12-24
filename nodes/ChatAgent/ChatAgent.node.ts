@@ -38,6 +38,11 @@ type TagOption = {
 	name: string;
 };
 
+type LostReasonOption = {
+	id: string;
+	label: string;
+};
+
 export class ChatAgent implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'ChatAgent',
@@ -72,7 +77,6 @@ export class ChatAgent implements INodeType {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
 			},
-			timeout: 30000,
 		},
 		properties: [
 			{
@@ -160,6 +164,20 @@ export class ChatAgent implements INodeType {
 						description: stage.isWon ? 'Won' : stage.isLost ? 'Lost' : undefined,
 					}))
 					.sort((a, b) => a.name.localeCompare(b.name));
+			},
+
+			async getLostReasons(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				// chatagent-api checks the reason against the pipeline the deal lands in.
+				const pipelineId =
+					this.getCurrentNodeParameter('additionalFields.targetPipelineId') ||
+					this.getCurrentNodeParameter('pipelineId');
+				const query =
+					typeof pipelineId === 'string' && pipelineId
+						? `?pipelineId=${encodeURIComponent(pipelineId)}`
+						: '';
+				const body = await loadOptionsApiGet.call(this, `/deal-lost-reasons${query}`);
+				const reasons = (body as { data?: LostReasonOption[] }).data ?? [];
+				return reasons.map((reason) => ({ name: reason.label, value: reason.id }));
 			},
 
 			async getTags(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { JSON_BODY_VALUE } from '../../shared/jsonBody';
 import { idField } from '../../shared/idLocator';
 
 const showOnlyForDealUpdate = {
@@ -34,10 +35,15 @@ export const dealUpdateDescription: INodeProperties[] = [
 		},
 		options: [
 			{
-				displayName: 'Assigned User ID',
+				displayName: 'Assigned User Name or ID',
 				name: 'assignedUserId',
-				type: 'string',
+				type: 'options',
+				typeOptions: {
+					loadOptionsMethod: 'getOrgMembers',
+				},
 				default: '',
+				description:
+					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 				routing: {
 					send: {
 						type: 'body',
@@ -46,22 +52,10 @@ export const dealUpdateDescription: INodeProperties[] = [
 				},
 			},
 			{
-				displayName: 'Company ID',
-				name: 'companyId',
-				type: 'string',
-				default: '',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'companyId',
-					},
-				},
-			},
-			{
 				displayName: 'Currency',
 				name: 'currency',
 				type: 'string',
-				placeholder: 'USD',
+				placeholder: 'e.g. USD',
 				default: '',
 				description: '3-letter currency code',
 				routing: {
@@ -80,7 +74,7 @@ export const dealUpdateDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'expectedCloseDate',
-						value: '={{$value ? $value.split("T")[0] : undefined}}',
+						value: '={{ $value ? DateTime.fromISO(String($value)).toFormat("yyyy-MM-dd") : undefined }}',
 					},
 				},
 			},
@@ -93,6 +87,7 @@ export const dealUpdateDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'metadata',
+						value: JSON_BODY_VALUE,
 					},
 				},
 			},
@@ -112,7 +107,7 @@ export const dealUpdateDescription: INodeProperties[] = [
 				displayName: 'Value',
 				name: 'value',
 				type: 'string',
-				placeholder: '1000.00',
+				placeholder: 'e.g. 1000.00',
 				default: '',
 				routing: {
 					send: {

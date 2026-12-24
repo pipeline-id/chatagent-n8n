@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 import { companyDescription } from '../nodes/ChatAgent/resources/company';
+import { JSON_BODY_VALUE } from '../nodes/ChatAgent/shared/jsonBody';
 import { companyCreateAddressDescription } from '../nodes/ChatAgent/resources/company/createAddress';
 import { companyGetAddressesDescription } from '../nodes/ChatAgent/resources/company/getAddresses';
 import { companyUpdateAddressDescription } from '../nodes/ChatAgent/resources/company/updateAddress';
@@ -88,7 +89,10 @@ describe('Company address operations — parameters', () => {
 		const options = collectionOptions(description, collection);
 		expect(options.map((o) => o.name).sort()).toEqual(addressBodyFields);
 		for (const option of options) {
-			expect(option.routing?.send).toEqual({ type: 'body', property: option.name });
+			const { value, ...send } = option.routing?.send ?? {};
+			expect(send).toEqual({ type: 'body', property: option.name });
+			// JSON fields parse the editor's string so the API gets an object.
+			expect(value).toBe(option.type === 'json' ? JSON_BODY_VALUE : undefined);
 		}
 	});
 

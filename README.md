@@ -23,11 +23,11 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 Every operation follows n8n's declarative-routing pattern (resource → operation → routing), so no custom `execute()` method is involved.
 
-- **Contact** — Create / Get / Get Many / Update / Delete against `/contacts`. Get Many uses page-based pagination and exposes filters (assignee, deal activity, pipeline/stage, tag, company, search, sort).
-- **Company** — Create / Get / Get Many / Update / Delete against `/companies`, same shape as Contact. Requires the org's `company_management` plan feature.
+- **Contact** — Create / Create or Update / Get / Get Deals / Get Many / Update / Delete against `/contacts`. Create or Update matches on phone, then email. Get Many uses page-based pagination and exposes filters (assignee, deal activity, pipeline/stage, tag, company, search, sort).
+- **Company** — Create / Create or Update / Get / Get Many / Update / Delete against `/companies`, same shape as Contact. Create or Update matches on domain, then name. Requires the org's `company_management` plan feature. The address operations currently need a signed-in user and return 401 with an API key.
 - **Pipeline** — read-only: Get Many (`/pipelines`) and Get Stages, for looking up `pipelineId`/`stageId` before working with deals.
-- **Deal** — Create / Get / Get Many / Update / Move / Delete against `/pipelines/:pipelineId/deals`. Move is a separate operation from Update because it triggers pipeline automation. Get Many uses cursor-based pagination.
-- **Conversation** — Get / Get Many / Get Messages / Send Message / Update Status / Assign / Claim / Mark as Read / Retry Message / Get Unread Count against `/conversations`, for working with the inbox. Get Many and Get Messages use cursor-based pagination.
+- **Deal** — Add Note / Create / Create Task / Get / Get Activities / Get Many / Update / Move / Delete against `/pipelines/:pipelineId/deals`. Move is a separate operation from Update because it triggers pipeline automation. Get Many uses cursor-based pagination.
+- **Conversation** — Add Note / Get / Get Many / Get Messages / Send Message / Update Status / Assign / Claim / Mark as Read / Retry Message / Search Messages / Get Unread Count against `/conversations`, for working with the inbox. Get Many and Get Messages use cursor-based pagination.
 
 Pipeline, stage, tag, and assignee dropdowns fill dynamically from your organization's data — no ID copy-pasting.
 
@@ -41,14 +41,14 @@ Workflows saved before version 2 keep their plain text ID fields and run unchang
 
 **ChatAgent Trigger** starts a workflow when a contact is **added**, **updated**, or **added or updated**. ChatAgent has no outbound webhooks yet, so the trigger polls `/contacts` on the node's Poll Times schedule (minimum 1 minute). The first poll after activation only records where to start, so existing contacts are not replayed. "Fetch Test Event" returns the most recent matching contact.
 
-Not yet covered: knowledge base (documents/products), AI agent configuration, deal activities/automation rules, and conversation media/search/delete — see [lat.md/nodes.md](lat.md/nodes.md) for the full breakdown of what's in and out of scope.
+Not yet covered: knowledge base (documents/products), AI agent configuration, deal automation rules, and conversation media/delete. Template messages can't be sent from the node: ChatAgent only lets signed-in users send them — see [lat.md/nodes.md](lat.md/nodes.md) for the full breakdown of what's in and out of scope.
 
 ## Credentials
 
 Requires a **ChatAgent API** credential:
 
 - **Base URL** — defaults to `https://api.chatagent.so`; override for self-hosted or staging deployments.
-- **API Key** — a long-lived API key scoped to a ChatAgent organization, sent as an `x-api-key` header.
+- **API Key** — a long-lived `cak_...` key for one ChatAgent organization (Settings → Organization → API keys), sent as an `x-api-key` header. Give the key the scopes your operations need, for example `customers: manage_profiles` to write contacts or `conversations: create` to send messages.
 
 ## Compatibility
 
@@ -76,16 +76,20 @@ Errors surface as standard n8n HTTP errors (status code + response body); the mo
 | Status | Cause | Fix |
 | --- | --- | --- |
 | 401 | API Key missing or revoked | Issue a new key and update the credential. |
-| 403 on Company operations | Org's plan doesn't include the `company_management` feature | Upgrade the ChatAgent plan, or avoid the Company resource. |
+| 400 on Contact or Company writes | Phone not in E.164 format | Send phones as `+` and country code, e.g. `+6281234567890`. |
+| 403 | The API key lacks the scope the operation needs, or the org's plan lacks the feature (Company operations need `company_management`) | Edit the key's scopes in ChatAgent, or upgrade the plan. |
+| 409 on Contact Create | A contact with the same email or phone exists | Use Contact / Create or Update, or turn on Allow Duplicate. |
+| 409 on Contact Delete | The contact still has conversations, deals or activities | Turn on Force to permanently delete them too. |
+| 409 on Deal Create | The contact already has an open deal | Set Close Existing Deal to Won or Lost. |
 | 404 on a record that exists | The API key belongs to a different organization than the record — chatagent-api only finds records in the key's own org, and reports others as "not found" | Create the API key inside the workspace that owns the data (or switch the node to that org's credential), then re-pick any Pipeline/Stage/Tag/User dropdown values, which are stored per workflow and still hold the old org's IDs. |
 | 404 on every operation | Base URL points at the web app or has a path suffix (e.g. `/api`) | Set Base URL to the API root, e.g. `https://api.chatagent.so`. |
 | 404 on one item | Wrong or stale ID (`contactId`, `pipelineId`, `dealId`, `conversationId`, …), or the record was deleted | Verify the ID. Surrounding whitespace in mapped IDs is trimmed automatically. |
-| 429 | Rate limited | The node has no built-in retry/backoff — add an n8n `Wait` node + retry, or lower request concurrency in the workflow. |
-| Timeout | Slow response from chatagent-api | Requests time out after 30s by default (`requestDefaults.timeout`); check chatagent-api status if this recurs. |
+| 429 | Rate limited | Under the node's **Options**, add **Batching** to space requests out, or turn on **Retry On Fail** in the node settings. |
+| Timeout | Slow response from chatagent-api | n8n waits 5 minutes by default. Set **Options → Timeout** on the node to change it. |
 
 Use each node's **Continue On Fail** setting to keep a workflow running past a single failed item instead of aborting the whole execution.
 
-**Duplicate Contacts/Companies from AI Agent tool use:** Contact Create and Company Create have no dedupe/upsert — each call always inserts a new record. When the ChatAgent node is used as an AI Agent tool, a model that retries or re-plans mid-turn can call Create several times in one execution, producing duplicate records. Their tool descriptions now tell the agent to check Get Many with the Search filter first, but a workflow that must guarantee no duplicates should still search-then-create explicitly with an `IF` node, or dedupe server-side.
+**Avoiding duplicates:** use **Create or Update** to sync contacts and companies from other tools. Contact Create refuses a second contact with the same email or phone (409); Company Create always inserts, so a retried AI Agent tool call can still create duplicate companies.
 
 ## Resources
 

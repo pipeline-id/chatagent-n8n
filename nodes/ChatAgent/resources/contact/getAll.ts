@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { PAGE_PAGINATION } from '../../shared/pagination';
 
 const showOnlyForContactGetMany = {
 	operation: ['getAll'],
@@ -22,20 +23,7 @@ export const contactGetManyDescription: INodeProperties[] = [
 				property: 'limit',
 				value: '100',
 			},
-			operations: {
-				pagination: {
-					type: 'generic',
-					properties: {
-						continue:
-							'={{ $response.body.data.page * $response.body.data.limit < $response.body.data.total }}',
-						request: {
-							qs: {
-								page: '={{ $request.qs.page ? Number($request.qs.page) + 1 : 2 }}',
-							},
-						},
-					},
-				},
-			},
+			operations: PAGE_PAGINATION,
 		},
 	},
 	{
@@ -179,8 +167,11 @@ export const contactGetManyDescription: INodeProperties[] = [
 				type: 'options',
 				options: [
 					{ name: 'Created At', value: 'createdAt' },
-					{ name: 'Updated At', value: 'updatedAt' },
 					{ name: 'Display Name', value: 'displayName' },
+					{ name: 'Email', value: 'email' },
+					{ name: 'Last Deal Activity', value: 'lastDealActivityAt' },
+					{ name: 'Phone', value: 'phone' },
+					{ name: 'Updated At', value: 'updatedAt' },
 				],
 				default: 'createdAt',
 				routing: {

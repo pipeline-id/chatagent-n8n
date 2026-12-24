@@ -46,7 +46,7 @@ describe('path-ID fields', () => {
 
 	it('every v2 ID field has a v1 string twin with the same name and operations', () => {
 		const v2 = idFields.filter(isV2);
-		expect(v2.length).toBe(24);
+		expect(v2.length).toBe(29);
 		const showWithoutVersion = (f: INodeProperties) =>
 			JSON.stringify({ ...f.displayOptions!.show!, '@version': undefined });
 		for (const field of v2) {

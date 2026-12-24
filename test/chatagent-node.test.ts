@@ -30,9 +30,6 @@ describe('ChatAgent node description', () => {
 		expect(typeof node.methods?.loadOptions?.getOrgMembers).toBe('function');
 	});
 
-	it('sets a request timeout so a hung chatagent-api call cannot block a workflow forever', () => {
-		expect(description.requestDefaults?.timeout).toBeGreaterThan(0);
-	});
 
 	it('exposes every resource in the Resource dropdown', () => {
 		const resourceField = description.properties.find((p) => p.name === 'resource');

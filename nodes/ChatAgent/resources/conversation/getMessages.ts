@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { CURSOR_PAGINATION } from '../../shared/pagination';
 import { idField } from '../../shared/idLocator';
 
 const showOnlyForConversationGetMessages = {
@@ -24,19 +25,7 @@ export const conversationGetMessagesDescription: INodeProperties[] = [
 				property: 'limit',
 				value: '100',
 			},
-			operations: {
-				pagination: {
-					type: 'generic',
-					properties: {
-						continue: '={{ $response.body.data.hasMore }}',
-						request: {
-							qs: {
-								cursor: '={{ $response.body.data.nextCursor }}',
-							},
-						},
-					},
-				},
-			},
+			operations: CURSOR_PAGINATION,
 		},
 	},
 	{
@@ -59,26 +48,6 @@ export const conversationGetMessagesDescription: INodeProperties[] = [
 			send: {
 				type: 'query',
 				property: 'limit',
-			},
-		},
-	},
-	{
-		displayName: 'Direction',
-		name: 'direction',
-		type: 'options',
-		displayOptions: {
-			show: showOnlyForConversationGetMessages,
-		},
-		options: [
-			{ name: 'Older', value: 'older' },
-			{ name: 'Newer', value: 'newer' },
-		],
-		default: 'older',
-		description: 'Direction to page messages in relative to the cursor',
-		routing: {
-			send: {
-				type: 'query',
-				property: 'direction',
 			},
 		},
 	},
