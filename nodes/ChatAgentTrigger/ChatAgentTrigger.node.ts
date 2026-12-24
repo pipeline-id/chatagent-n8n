@@ -15,6 +15,7 @@ import {
 	type ContactPage,
 	type PollState,
 } from './pollContacts';
+import { shapeRecord } from '../ChatAgent/shared/outputFields';
 
 // A trigger starts a workflow and has no inputs, so it can't be an AI Agent tool.
 // eslint-disable-next-line @n8n/community-nodes/node-usable-as-tool
@@ -24,7 +25,9 @@ export class ChatAgentTrigger implements INodeType {
 		name: 'chatAgentTrigger',
 		icon: { light: 'file:../../icons/favicon.svg', dark: 'file:../../icons/favicon.dark.svg' },
 		group: ['trigger'],
-		version: 1,
+		// v2 adds Simplify, on by default.
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["event"]}}',
 		description: 'Starts the workflow when a ChatAgent.so contact is added or updated',
 		defaults: {
@@ -67,11 +70,22 @@ export class ChatAgentTrigger implements INodeType {
 					},
 				],
 			},
+			{
+				displayName: 'Simplify',
+				name: 'simplify',
+				type: 'boolean',
+				default: true,
+				displayOptions: { show: { '@version': [{ _cnd: { gte: 2 } }] } },
+				description: 'Whether to return a simplified version of the response instead of the raw data',
+			},
 		],
 	};
 
 	async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
 		const event = this.getNodeParameter('event') as ContactEvent;
+		// Hidden on v1, whose saved workflows expect the raw contact.
+		const mode = this.getNodeParameter('simplify', false) ? 'simplified' : 'raw';
+		const shape = (record: unknown) => shapeRecord(record as IDataObject, 'contact', { mode });
 		const credentials = await this.getCredentials<{ baseUrl?: string }>('chatAgentApi');
 		const baseUrl = (credentials.baseUrl ?? '').trim().replace(/\/+$/, '') || 'https://api.chatagent.so';
 
@@ -95,7 +109,7 @@ export class ChatAgentTrigger implements INodeType {
 		if (this.getMode() === 'manual') {
 			const page = await fetchPage(1, event === 'contactAdded' ? 'createdAt' : 'updatedAt');
 			const sample = page.items.find((record) => matchesEvent(record, event));
-			return sample ? [this.helpers.returnJsonArray([sample as IDataObject])] : null;
+			return sample ? [this.helpers.returnJsonArray([shape(sample)])] : null;
 		}
 
 		const staticData = this.getWorkflowStaticData('node') as PollState;
@@ -103,6 +117,6 @@ export class ChatAgentTrigger implements INodeType {
 		staticData.lastTimestamp = state.lastTimestamp;
 		staticData.lastIds = state.lastIds;
 
-		return records.length ? [this.helpers.returnJsonArray(records as IDataObject[])] : null;
+		return records.length ? [this.helpers.returnJsonArray(records.map(shape))] : null;
 	}
 }

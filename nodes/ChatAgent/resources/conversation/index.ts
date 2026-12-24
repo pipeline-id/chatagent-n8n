@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { outputFields } from '../../shared/outputFields';
 import { conversationSearchMessagesDescription } from './searchMessages';
 import { conversationAddNoteDescription } from './addNote';
 import { conversationGetDescription } from './get';
@@ -267,4 +268,7 @@ export const conversationDescription: INodeProperties[] = [
 	...conversationRetryMessageDescription,
 	...conversationUnreadCountDescription,
 	...conversationSearchMessagesDescription,
+	...outputFields('conversation', { ...showOnlyForConversations, operation: ['get', 'getAll', 'updateStatus', 'assign', 'claim'] }, 3),
+	...outputFields('message', { ...showOnlyForConversations, operation: ['getMessages', 'sendMessage', 'retryMessage'] }, 3),
+	...outputFields('activity', { ...showOnlyForConversations, operation: ['addNote'] }, 3),
 ];

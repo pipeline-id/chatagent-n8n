@@ -1,4 +1,5 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
+import { outputFields } from '../ChatAgent/shared/outputFields';
 
 export class ChatAgentSendMessage implements INodeType {
 	description: INodeTypeDescription = {
@@ -6,7 +7,9 @@ export class ChatAgentSendMessage implements INodeType {
 		name: 'chatAgentSendMessage',
 		icon: { light: 'file:../../icons/favicon.svg', dark: 'file:../../icons/favicon.dark.svg' },
 		group: ['input'],
-		version: 1,
+		// v2 adds Simplify / Output, on by default.
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["conversationId"]}}',
 		description:
 			"Send a text message to a customer on an existing ChatAgent conversation, over whatever channel that conversation uses (e.g. WhatsApp). Use ChatAgent Conversation History first if you need the conversation's ID or context before sending.",
@@ -91,6 +94,7 @@ export class ChatAgentSendMessage implements INodeType {
 					},
 				},
 			},
+			...outputFields('message', {}, 2),
 		],
 	};
 }
