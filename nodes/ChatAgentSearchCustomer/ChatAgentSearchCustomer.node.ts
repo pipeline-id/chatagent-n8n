@@ -1,4 +1,5 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
+import { outputFields } from '../ChatAgent/shared/outputFields';
 
 export class ChatAgentSearchCustomer implements INodeType {
 	description: INodeTypeDescription = {
@@ -6,7 +7,9 @@ export class ChatAgentSearchCustomer implements INodeType {
 		name: 'chatAgentSearchCustomer',
 		icon: { light: 'file:../../icons/favicon.svg', dark: 'file:../../icons/favicon.dark.svg' },
 		group: ['input'],
-		version: 1,
+		// v2 adds Simplify / Output, on by default.
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["query"]}}',
 		description:
 			'Search ChatAgent.so CRM contacts by name, email, or phone. Use this to find an existing customer before creating a new one or before taking further action on their record.',
@@ -91,6 +94,7 @@ export class ChatAgentSearchCustomer implements INodeType {
 					},
 				},
 			},
+			...outputFields('contact', {}, 2),
 		],
 	};
 }

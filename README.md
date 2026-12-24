@@ -39,6 +39,8 @@ Contact, Company, Address, Conversation, and Deal pickers (node version 2) are r
 
 Workflows saved before version 2 keep their plain text ID fields and run unchanged; add a fresh ChatAgent node to get the pickers.
 
+**Simplify** (node version 3, on by default) returns at most 10 useful fields per record instead of the full API response. As an AI Agent tool the node shows **Output** instead: Simplified, Raw, or Selected Fields. Workflows saved with an earlier version keep getting the full response.
+
 **ChatAgent Trigger** starts a workflow when a contact is **added**, **updated**, or **added or updated**. ChatAgent has no outbound webhooks yet, so the trigger polls `/contacts` on the node's Poll Times schedule (minimum 1 minute). The first poll after activation only records where to start, so existing contacts are not replayed. "Fetch Test Event" returns the most recent matching contact.
 
 Not yet covered: knowledge base (documents/products), AI agent configuration, deal automation rules, and conversation media/delete. Template messages can't be sent from the node: ChatAgent only lets signed-in users send them — see [lat.md/nodes.md](lat.md/nodes.md) for the full breakdown of what's in and out of scope.

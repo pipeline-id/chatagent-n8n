@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { outputFields } from '../../shared/outputFields';
 import { dealAddNoteDescription } from './addNote';
 import { dealCreateTaskDescription } from './createTask';
 import { dealGetActivitiesDescription } from './getActivities';
@@ -185,4 +186,6 @@ export const dealDescription: INodeProperties[] = [
 	...dealAddNoteDescription,
 	...dealCreateTaskDescription,
 	...dealGetActivitiesDescription,
+	...outputFields('deal', { ...showOnlyForDeals, operation: ['create', 'get', 'getAll', 'update', 'move'] }, 3),
+	...outputFields('activity', { ...showOnlyForDeals, operation: ['addNote', 'createTask', 'getActivities'] }, 3),
 ];

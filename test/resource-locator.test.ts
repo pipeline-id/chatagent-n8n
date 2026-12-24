@@ -36,8 +36,8 @@ function extract(regex: string, url: string): string | undefined {
 
 describe('node versioning', () => {
 	it('defaults new nodes to v2 while still loading v1 workflows', () => {
-		expect(node.description.version).toEqual([1, 2]);
-		expect(node.description.defaultVersion).toBe(2);
+		expect(node.description.version).toEqual([1, 2, 3]);
+		expect(node.description.defaultVersion).toBe(3);
 	});
 });
 

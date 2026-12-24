@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { outputFields } from '../../shared/outputFields';
 import { contactGetDealsDescription } from './getDeals';
 import { contactCreateDescription } from './create';
 import { contactGetDescription } from './get';
@@ -146,4 +147,7 @@ export const contactDescription: INodeProperties[] = [
 	...contactDeleteDescription,
 	...contactUpsertDescription,
 	...contactGetDealsDescription,
+	...outputFields('contact', { ...showOnlyForContacts, operation: ['create', 'get', 'getAll', 'update'] }, 3),
+	...outputFields('contact', { ...showOnlyForContacts, operation: ['upsert'] }, 3, 'customer'),
+	...outputFields('deal', { ...showOnlyForContacts, operation: ['getDeals'] }, 3),
 ];

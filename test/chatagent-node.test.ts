@@ -22,8 +22,8 @@ describe('ChatAgent node description', () => {
 	});
 
 	it('defaults to node v2 (resource locator IDs) and still loads v1', () => {
-		expect(description.version).toEqual([1, 2]);
-		expect(description.defaultVersion).toBe(2);
+		expect(description.version).toEqual([1, 2, 3]);
+		expect(description.defaultVersion).toBe(3);
 	});
 
 	it('offers org members as a dynamic User ID dropdown for Assign', () => {

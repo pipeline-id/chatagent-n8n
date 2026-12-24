@@ -1,4 +1,5 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
+import { outputFields } from '../ChatAgent/shared/outputFields';
 
 export class ChatAgentConversationHistory implements INodeType {
 	description: INodeTypeDescription = {
@@ -6,7 +7,9 @@ export class ChatAgentConversationHistory implements INodeType {
 		name: 'chatAgentConversationHistory',
 		icon: { light: 'file:../../icons/favicon.svg', dark: 'file:../../icons/favicon.dark.svg' },
 		group: ['input'],
-		version: 1,
+		// v2 adds Simplify / Output, on by default.
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["conversationId"]}}',
 		description:
 			'Get the message history of a ChatAgent conversation, most recent first. Use this to see prior messages and any promises made before deciding what to do next.',
@@ -84,6 +87,7 @@ export class ChatAgentConversationHistory implements INodeType {
 					},
 				},
 			},
+			...outputFields('message', {}, 2),
 		],
 	};
 }

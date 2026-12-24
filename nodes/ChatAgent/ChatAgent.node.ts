@@ -51,8 +51,9 @@ export class ChatAgent implements INodeType {
 		group: ['input'],
 		// v2 turns path-ID fields into resource locators (shared/idLocator.ts);
 		// v1 keeps plain string IDs so saved workflows still load.
-		version: [1, 2],
-		defaultVersion: 2,
+		// v3 adds Simplify / Output (shared/outputFields.ts), on by default.
+		version: [1, 2, 3],
+		defaultVersion: 3,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
 			'Manage ChatAgent.so CRM contacts, companies, pipelines, and deals, and work the inbox: list and create records, move deals between stages, send or read conversation messages, and assign or claim conversations',

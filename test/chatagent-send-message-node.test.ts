@@ -27,7 +27,7 @@ describe('ChatAgentSendMessage node description', () => {
 	});
 
 	it('exposes only Conversation ID and Message as fillable parameters', () => {
-		const fillable = description.properties.filter((p) => p.type !== 'hidden').map((p) => p.name);
+		const fillable = description.properties.filter((p) => p.type !== 'hidden' && !p.displayOptions).map((p) => p.name);
 		expect(fillable.sort()).toEqual(['conversationId', 'message']);
 	});
 

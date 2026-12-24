@@ -26,7 +26,7 @@ All chatagent-api responses share the envelope `{ message, data }`; every operat
 
 Node version 2 turns every required path-ID field (`contactId`, `companyId`, `addressId`, `conversationId`, `dealId`) into an n8n resource locator, defaulting to From List.
 
-This follows n8n's UX guideline for verified nodes ("use a Resource Locator whenever possible, default `From list`"); the node declares `version: [1, 2]`, `defaultVersion: 2`.
+This follows n8n's UX guideline for verified nodes ("use a Resource Locator whenever possible, default `From list`"); this arrived in version 2.
 
 The motivation is the org-scoped 404 above: "From List" only shows records from the key's own organization, so a picked record can't 404 for living in another workspace, and the "By ID" mode validates a UUID regex (every chatagent-api path ID is `z.string().uuid()`) before any request.
 
@@ -37,6 +37,12 @@ Modes, in order: **From List** (search methods in [[nodes/ChatAgent/listSearch.t
 By URL regexes come from [[nodes/ChatAgent/shared/idLocator.ts#ID_FIELD_SPECS]], matched against real app links and deliberately not pinned to the host: contact `/customers/<id>`, company `/customers/companies/<id>` (the hex-only UUID group keeps the contact regex from matching it), conversation `/inbox?id=<id>`, deal `/pipelines/<pipelineId>/deals?dealId=<id>` (extracts the deal, not the pipeline; Pipeline stays a separate `loadOptions` dropdown, so the mode hint warns a mismatch returns 404). Addresses have no app page, so no URL mode.
 
 Out of scope for now: body-reference IDs (Contact `companyId`, Deal `contactId`/`companyId`), `messageId`, filter fields, and the three single-purpose AI tool nodes, which keep plain strings.
+
+### Simplified output (v3)
+
+Node version 3 adds n8n's Simplify toggle, or an Output choice when the node runs as an AI tool, because most ChatAgent records have more than 10 fields.
+
+[[nodes/ChatAgent/shared/outputFields.ts#outputFields]] emits the fields per operation group: Simplify when `@tool` is false; Output (Simplified, Raw, Selected Fields) and its field picker when true. Each field carries its own `postReceive` function, which runs after the operation's `rootProperty` step, so versions that hide the fields still return the raw record. [[nodes/ChatAgent/shared/outputFields.ts#shapeRecord]] does the shaping; an upsert response `{ action, customer }` becomes the shaped record plus `action`. The three single-purpose AI nodes and the trigger (Simplify only) gained the same in their version 2.
 
 ### Contact resource
 
