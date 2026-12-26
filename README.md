@@ -91,7 +91,7 @@ Errors surface as standard n8n HTTP errors (status code + response body); the mo
 
 Use each node's **Continue On Fail** setting to keep a workflow running past a single failed item instead of aborting the whole execution.
 
-**Avoiding duplicates:** use **Create or Update** to sync contacts and companies from other tools. Contact Create refuses a second contact with the same email or phone (409); Company Create always inserts, so a retried AI Agent tool call can still create duplicate companies.
+**Avoiding duplicates:** use **Create or Update** to sync contacts and companies from other tools. It matches on the current phone or email (contacts) or domain or name (companies), so repeating a call is safe only while one of them still matches: if both changed in between, it creates a new record. To update a record you already know, use **Update** with its ID. Contact Create refuses a second contact with the same email or phone (409); Company Create always inserts, so a retried AI Agent tool call can still create duplicate companies.
 
 ## Resources
 

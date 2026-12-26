@@ -44,7 +44,7 @@ Out of scope for now: body-reference IDs (Contact `companyId`, Deal `contactId`/
 
 Node version 3 adds n8n's Simplify toggle, or an Output choice when the node runs as an AI tool, because most ChatAgent records have more than 10 fields.
 
-[[nodes/ChatAgent/shared/outputFields.ts#outputFields]] emits the fields per operation group: Simplify when `@tool` is false; Output (Simplified, Raw, Selected Fields) and its field picker when true. Each field carries its own `postReceive` function, which runs after the operation's `rootProperty` step, so versions that hide the fields still return the raw record. [[nodes/ChatAgent/shared/outputFields.ts#shapeRecord]] does the shaping; an upsert response `{ action, customer }` becomes the shaped record plus `action`. The three single-purpose AI nodes and the trigger (Simplify only) gained the same in their version 2.
+[[nodes/ChatAgent/shared/outputFields.ts#outputFields]] emits the fields per operation group: Simplify when `@tool` is false; Output (Simplified, Raw, Selected Fields) and its field picker when true. Each field carries its own `postReceive` function, which runs after the operation's `rootProperty` step, so versions that hide the fields still return the raw record. [[nodes/ChatAgent/shared/outputFields.ts#shapeRecord]] does the shaping; an upsert response `{ action, customer }` becomes the shaped record plus `action`, which takes the place of `updatedAt` when simplified so the record stays within 10 fields. Search Messages hits have no `id`, so their entity names `messageId` as the key that Selected Fields always includes. The three single-purpose AI nodes and the trigger (Simplify only) gained the same in their version 2.
 
 ### Contact resource
 
@@ -58,7 +58,7 @@ Get Many's Filters collection exposes the list endpoint's main filter set — `c
 
 Create refuses duplicates: chatagent-api's `POST /contacts` returns 409 when a contact with the same email or phone exists, unless the body sets `acknowledgeIdentityMatch` (Create's "Allow Duplicate" option). Phones must be E.164 on Create, Update and Upsert, so the Phone fields say so.
 
-Create or Update ([[nodes/ChatAgent/resources/contact/upsert.ts#contactUpsertDescription]]) posts to `POST /contacts/upsert`, which matches on phone first, then email, and returns `{ action: 'created' | 'updated', customer }` under `data`. Its Email and Phone fields send blank values as `undefined` so JSON drops them, since an empty string fails the API's email/E.164 checks. This is the operation for syncing contacts from other tools; an AI Agent's retried tool call no longer creates duplicates either way.
+Create or Update ([[nodes/ChatAgent/resources/contact/upsert.ts#contactUpsertDescription]]) posts to `POST /contacts/upsert`, which matches on phone first, then email, and returns `{ action: 'created' | 'updated', customer }` under `data`. Its Email and Phone fields send blank values as `undefined` so JSON drops them, since an empty string fails the API's email/E.164 checks. This is the operation for syncing contacts from other tools; a retried call updates the same contact as long as its phone or email still matches. The API takes no idempotency key or source record ID, so a retry after both changed creates a second contact.
 
 Get Deals (`GET /contacts/:id/deals`) lists one contact's deals across pipelines, unpaginated.
 
@@ -115,7 +115,7 @@ Add Note posts `{ body }` to `POST /conversations/:id/notes`, which saves a note
 
 Mark as Read posts to `/conversations/:id/read` (response is the `{ data: { read: true } }` marker), Retry Message posts to `/conversations/:id/messages/:messageId/retry` and unwraps the same double-wrapped `{ data: { message } }` envelope as Send Message, and Get Unread Count hits `/conversations/unread-count` (returns `data.count`) — the one operation that takes no IDs, useful as a trigger-branch check in polling workflows.
 
-Get Messages has no Direction field: chatagent-api returns an empty page for `direction=newer` without a cursor and signals newer pages through `hasMoreNewer`/`newerCursor`, which the node's pagination never reads, so the option only ever returned nothing.
+Get Messages shows its Direction field on node v1 and v2 only: chatagent-api returns an empty page for `direction=newer` without a cursor and signals newer pages through `hasMoreNewer`/`newerCursor`, which the node's pagination never reads, so "newer" only ever returned nothing. The old versions keep sending it because dropping it would make a workflow saved with "newer" start returning the conversation's messages.
 
 Get Many and Get Messages both use the same cursor-based `{ items|messages, hasMore, nextCursor }` pagination as the Deal resource. Send Message's response is double-wrapped (`{ data: { message: {...} } }`), so its `postReceive` unwraps `data.message` specifically rather than the usual `data`. Both Get Many's `tagId` filter and Contact Get Many's are dynamic dropdowns filled by the node's `getTags` loader.
 
@@ -187,4 +187,4 @@ Beyond the generic structural checks, it asserts the Create/Update collections s
 
 [[test/backend-sync.test.ts]] pins the request changes made to match chatagent-api as of 2026-12, so a later edit can't quietly reintroduce a field the API ignores or rejects.
 
-It covers the two upsert routes and their blank-field omission, Contact Delete's `force` query string and Create's `acknowledgeIdentityMatch`, Deal Create's `closeExistingDeal` (and the absence of `force`/`companyId`), Deal Move's lost-reason fields and loader, Conversation Add Note, the deal activity operations, Search Messages, Contact Get Deals, the removed Get Messages Direction field, the new Get Many filters, and [[nodes/ChatAgent/shared/jsonBody.ts#JSON_BODY_VALUE]] on every JSON body field.
+It covers the two upsert routes and their blank-field omission, Contact Delete's `force` query string and Create's `acknowledgeIdentityMatch`, Deal Create's `closeExistingDeal` (and the absence of `force`/`companyId`), Deal Move's lost-reason fields and loader, Conversation Add Note, the deal activity operations, Search Messages, Contact Get Deals, the Get Messages Direction field kept for v1/v2, the new Get Many filters, and [[nodes/ChatAgent/shared/jsonBody.ts#JSON_BODY_VALUE]] on every JSON body field.

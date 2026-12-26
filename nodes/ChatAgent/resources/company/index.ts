@@ -43,7 +43,7 @@ export const companyDescription: INodeProperties[] = [
 				value: 'create',
 				action: 'Create company',
 				description:
-					'Create a new company. This always inserts, so calling it again creates a second company — use Create or Update (Upsert) to sync companies by domain or name without duplicates.',
+					'Create a new company. This always inserts, so calling it again creates a second company — use Create or Update (Upsert) to update a company with the same domain or name instead.',
 				routing: {
 					request: {
 						method: 'POST',

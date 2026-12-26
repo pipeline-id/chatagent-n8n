@@ -51,4 +51,30 @@ export const conversationGetMessagesDescription: INodeProperties[] = [
 			},
 		},
 	},
+	{
+		// Dropped in v3: without a cursor, which the node never has, the API
+		// answers "newer" with an empty page. Kept on v1/v2 so a saved "newer"
+		// doesn't start returning the conversation's messages.
+		displayName: 'Direction',
+		name: 'direction',
+		type: 'options',
+		displayOptions: {
+			show: {
+				...showOnlyForConversationGetMessages,
+				'@version': [1, 2],
+			},
+		},
+		options: [
+			{ name: 'Older', value: 'older' },
+			{ name: 'Newer', value: 'newer' },
+		],
+		default: 'older',
+		description: 'Direction to page messages in. Newer always returns no messages; use Older.',
+		routing: {
+			send: {
+				type: 'query',
+				property: 'direction',
+			},
+		},
+	},
 ];

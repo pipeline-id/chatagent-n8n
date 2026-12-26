@@ -10,7 +10,7 @@ describe('shapeRecord', () => {
 		const full = Object.fromEntries(OUTPUT_ENTITIES[entity].fields.map((key) => [key, key === 'tags' ? [] : key]));
 		const keys = Object.keys(shapeRecord(full, entity, { mode: 'simplified' }));
 		expect(keys.length).toBeLessThanOrEqual(10);
-		expect(keys[0]).toBe('id');
+		expect(keys[0]).toBe(entity === 'messageHit' ? 'messageId' : 'id');
 		// A typo in a simplified key would silently drop it.
 		for (const key of keys) expect(OUTPUT_ENTITIES[entity].fields).toContain(key);
 	});
@@ -31,6 +31,18 @@ describe('shapeRecord', () => {
 	it('selected fields always include the ID', () => {
 		expect(shapeRecord(contact, 'contact', { mode: 'selected', fields: ['avatarUrl'] })).toEqual({ id: 'c1', avatarUrl: null });
 		expect(shapeRecord(contact, 'contact', { mode: 'selected', fields: [] })).toEqual({ id: 'c1' });
+	});
+
+	it('selected fields on a message hit always include its messageId', () => {
+		const hit = { messageId: 'm1', conversationId: 'v1', snippet: 'hi', cursor: 'x' };
+		expect(shapeRecord(hit, 'messageHit', { mode: 'selected', fields: ['snippet'] })).toEqual({ messageId: 'm1', snippet: 'hi' });
+	});
+
+	it.each([['contact', 'customer'], ['company', 'company']] as const)('a simplified %s upsert stays within 10 fields, action included', (entity, wrapKey) => {
+		const full = Object.fromEntries(OUTPUT_ENTITIES[entity].fields.map((key) => [key, key === 'tags' ? [] : key]));
+		const keys = Object.keys(shapeRecord({ action: 'created', [wrapKey]: full }, entity, { mode: 'simplified' }, wrapKey));
+		expect(keys).toHaveLength(10);
+		expect(keys.slice(0, 2)).toEqual(['action', 'id']);
 	});
 
 	it('unwraps an upsert response but keeps its action', () => {

@@ -40,7 +40,7 @@ export const contactDescription: INodeProperties[] = [
 				value: 'create',
 				action: 'Create contact',
 				description:
-					'Create a new contact. Fails with 409 when a contact with the same email or phone already exists — use Create or Update (Upsert) to sync records without duplicates.',
+					'Create a new contact. Fails with 409 when a contact with the same email or phone already exists — use Create or Update (Upsert) to update that contact instead.',
 				routing: {
 					request: {
 						method: 'POST',
