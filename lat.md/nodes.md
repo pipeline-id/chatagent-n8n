@@ -34,6 +34,8 @@ The motivation is the org-scoped 404 above: "From List" only shows records from 
 
 Modes, in order: **From List** (search methods in [[nodes/ChatAgent/listSearch.ts#listSearch]], 50 per page — page-number tokens for contacts/companies, `nextCursor` for conversations/deals, client-side filtering for a company's unpaginated address list), **By URL** (only where the web app has a page), **By ID**. `dealId` and `addressId` declare `loadOptionsDependsOn` on `pipelineId`/`companyId` so their lists refresh when the parent changes.
 
+The modes are written as literals under a `modes` key and then filtered, rather than pushed one by one. n8n's `@n8n/scan-community-package`, which gates verification, ignores `eslint-disable` comments and accepts a mode without a `default` only there.
+
 By URL regexes come from [[nodes/ChatAgent/shared/idLocator.ts#ID_FIELD_SPECS]], matched against real app links and deliberately not pinned to the host: contact `/customers/<id>`, company `/customers/companies/<id>` (the hex-only UUID group keeps the contact regex from matching it), conversation `/inbox?id=<id>`, deal `/pipelines/<pipelineId>/deals?dealId=<id>` (extracts the deal, not the pipeline; Pipeline stays a separate `loadOptions` dropdown, so the mode hint warns a mismatch returns 404). Addresses have no app page, so no URL mode.
 
 Out of scope for now: body-reference IDs (Contact `companyId`, Deal `contactId`/`companyId`), `messageId`, filter fields, and the three single-purpose AI tool nodes, which keep plain strings.
