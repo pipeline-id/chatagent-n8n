@@ -87,54 +87,54 @@ export function idField(
 ): INodeProperties[] {
 	const spec: IdFieldSpec = ID_FIELD_SPECS[name];
 
-	const modes: INodePropertyMode[] = [
-		// eslint-disable-next-line n8n-nodes-base/node-param-default-missing -- resource locator mode, not a param
-		{
-			displayName: 'From List',
-			name: 'list',
-			type: 'list',
-			typeOptions: {
-				searchListMethod: spec.searchListMethod,
-				searchable: true,
-			},
-		},
-	];
-	if (spec.url) {
-		// eslint-disable-next-line n8n-nodes-base/node-param-default-missing -- resource locator mode, not a param
-		modes.push({
-			displayName: 'By URL',
-			name: 'url',
-			type: 'string',
-			placeholder: spec.url.placeholder,
-			hint: spec.url.hint,
-			validation: [
-				{
-					type: 'regex',
-					properties: {
-						regex: spec.url.regex,
-						errorMessage: `Not a valid ChatAgent ${spec.displayName.toLowerCase()} URL`,
-					},
-				},
-			],
-			extractValue: { type: 'regex', regex: spec.url.regex },
-		});
-	}
-	// eslint-disable-next-line n8n-nodes-base/node-param-default-missing -- resource locator mode, not a param
-	modes.push({
-		displayName: 'By ID',
-		name: 'id',
-		type: 'string',
-		placeholder: '00000000-0000-0000-0000-000000000000',
-		validation: [
+	// Kept as literals under a `modes` key: n8n's package scanner ignores
+	// eslint-disable comments and only there accepts modes without a default.
+	const all: { modes: INodePropertyMode[] } = {
+		modes: [
 			{
-				type: 'regex',
-				properties: {
-					regex: UUID_REGEX,
-					errorMessage: 'Must be a ChatAgent ID (UUID)',
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: {
+					searchListMethod: spec.searchListMethod,
+					searchable: true,
 				},
+			},
+			{
+				displayName: 'By URL',
+				name: 'url',
+				type: 'string',
+				placeholder: spec.url?.placeholder,
+				hint: spec.url?.hint,
+				validation: [
+					{
+						type: 'regex',
+						properties: {
+							regex: spec.url?.regex ?? '',
+							errorMessage: `Not a valid ChatAgent ${spec.displayName.toLowerCase()} URL`,
+						},
+					},
+				],
+				extractValue: { type: 'regex', regex: spec.url?.regex ?? '' },
+			},
+			{
+				displayName: 'By ID',
+				name: 'id',
+				type: 'string',
+				placeholder: '00000000-0000-0000-0000-000000000000',
+				validation: [
+					{
+						type: 'regex',
+						properties: {
+							regex: UUID_REGEX,
+							errorMessage: 'Must be a ChatAgent ID (UUID)',
+						},
+					},
+				],
 			},
 		],
-	});
+	};
+	const modes = all.modes.filter((mode) => mode.name !== 'url' || spec.url);
 
 	return [
 		{
