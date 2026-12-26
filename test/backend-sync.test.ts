@@ -132,8 +132,16 @@ describe('chatagent-api contract as of 2026-12', () => {
 		});
 	});
 
-	it('Conversation Get Messages has no Direction field (newer pages need a cursor the node never has)', () => {
-		expect(fieldsFor(conversationDescription, 'getMessages').map((f) => f.name)).not.toContain('direction');
+	it('Conversation Get Messages keeps Direction on v1/v2 only, so a saved "newer" still sends it', () => {
+		const direction = fieldsFor(conversationDescription, 'getMessages').filter((f) => f.name === 'direction');
+		expect(direction).toHaveLength(1);
+		expect(direction[0].displayOptions?.show?.['@version']).toEqual([1, 2]);
+		expect(sendOf(direction[0])).toEqual({ type: 'query', property: 'direction' });
+	});
+
+	it('Search Messages offers Simplify and Output like the other record operations', () => {
+		const names = fieldsFor(conversationDescription, 'searchMessages').map((f) => f.name);
+		expect(names).toEqual(expect.arrayContaining(['simplify', 'output', 'outputFields']));
 	});
 
 	it('Conversation Get Many filters by contact and channel type', () => {

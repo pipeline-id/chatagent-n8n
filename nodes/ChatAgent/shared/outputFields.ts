@@ -9,6 +9,8 @@ import type {
 type Entity = {
 	/** Every field chatagent-api returns, for the Selected Fields picker. */
 	fields: string[];
+	/** The key holding the record's ID, when it isn't `id`. */
+	idKey?: string;
 	/** The simplified shape: at most 10 fields, nested ones flattened. */
 	simplify: (item: IDataObject) => IDataObject;
 };
@@ -101,9 +103,17 @@ export const OUTPUT_ENTITIES = {
 			'createdAt',
 		]),
 	},
+	// A Search Messages hit. `cursor` only positions the web app's message list.
+	messageHit: {
+		fields: ['contactDisplayName', 'conversationId', 'createdAt', 'cursor', 'direction', 'messageId', 'snippet'],
+		idKey: 'messageId',
+		simplify: picker(['messageId', 'conversationId', 'contactDisplayName', 'direction', 'snippet', 'createdAt']),
+	},
 } satisfies Record<string, Entity>;
 
 export type OutputEntity = keyof typeof OUTPUT_ENTITIES;
+
+const idKeyOf = (entity: OutputEntity) => (OUTPUT_ENTITIES[entity] as Entity).idKey ?? 'id';
 
 export type OutputMode = { mode: 'raw' } | { mode: 'simplified' } | { mode: 'selected'; fields: string[] };
 
@@ -117,11 +127,19 @@ export function shapeRecord(
 	if (output.mode === 'raw') return record;
 	const nested = wrapKey ? (record[wrapKey] as IDataObject | undefined) : undefined;
 	const source = nested ?? record;
-	const shaped =
-		output.mode === 'simplified'
-			? OUTPUT_ENTITIES[entity].simplify(source)
-			: pick(source, ['id', ...output.fields.filter((field) => field !== 'id')]);
-	return nested ? { action: record.action, ...shaped } : shaped;
+	if (output.mode === 'selected') {
+		const idKey = idKeyOf(entity);
+		const shaped = pick(source, [idKey, ...output.fields.filter((field) => field !== idKey)]);
+		return nested ? { action: record.action, ...shaped } : shaped;
+	}
+	const simplified = OUTPUT_ENTITIES[entity].simplify(source);
+	if (!nested) return simplified;
+	// `action` takes the place of `updatedAt`, which is always "just now" after
+	// an upsert, to stay within 10 fields.
+	return {
+		action: record.action,
+		...pick(simplified, Object.keys(simplified).filter((key) => key !== 'updatedAt')),
+	};
 }
 
 const titleCase = (key: string) =>
@@ -188,7 +206,7 @@ export function outputFields(
 			name: 'outputFields',
 			type: 'multiOptions',
 			options: OUTPUT_ENTITIES[entity].fields
-				.filter((field) => field !== 'id')
+				.filter((field) => field !== idKeyOf(entity))
 				.map((field) => ({ name: titleCase(field), value: field })),
 			default: [],
 			displayOptions: { show: { ...shown(true), output: ['selected'] } },

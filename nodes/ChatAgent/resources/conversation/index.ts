@@ -270,5 +270,6 @@ export const conversationDescription: INodeProperties[] = [
 	...conversationSearchMessagesDescription,
 	...outputFields('conversation', { ...showOnlyForConversations, operation: ['get', 'getAll', 'updateStatus', 'assign', 'claim'] }, 3),
 	...outputFields('message', { ...showOnlyForConversations, operation: ['getMessages', 'sendMessage', 'retryMessage'] }, 3),
+	...outputFields('messageHit', { ...showOnlyForConversations, operation: ['searchMessages'] }, 3),
 	...outputFields('activity', { ...showOnlyForConversations, operation: ['addNote'] }, 3),
 ];
