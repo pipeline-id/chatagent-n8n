@@ -83,8 +83,8 @@ This workflow helps <audience> <outcome>. It starts when <trigger>, then
 
 ### Community node requirements
 
-- Name the package, state the version you tested, and link the installation guide. The latest npm release is 1.1.2 as of 2026-12-27.
-- Say that the template needs **self-hosted n8n**. The package was not in n8n's verified community node registry on 2026-12-27, and unverified packages don't run on n8n Cloud. Check again before each submission.
+- Name the package, state the version you tested, and link the installation guide. The latest npm release is 2.0.0 as of 2026-12-29.
+- Say that the template needs **self-hosted n8n**. n8n has approved the package, but it was not live in the verified community node registry on 2026-12-29, and it won't run on n8n Cloud until it is. Check again before each submission.
 - Include the workflow image, and keep the setup steps in text as well.
 
 ### Data that leaks into the exported JSON
