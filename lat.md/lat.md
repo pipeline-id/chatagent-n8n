@@ -2,3 +2,4 @@ This directory defines the high-level concepts, business logic, and architecture
 
 - [[nodes]] — the n8n nodes and credentials in this package, and the routing pattern they follow.
 - [[templates]] — importable example workflows written for the n8n template library.
+- [[releases]] — how versions are published to npm and reach n8n as a verified node.

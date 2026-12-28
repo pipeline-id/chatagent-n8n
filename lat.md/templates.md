@@ -2,7 +2,7 @@
 
 Importable n8n workflows in `templates/`, written for the n8n template library. Most show the [[nodes#ChatAgent node]] solving a whole problem. They are not part of the npm package.
 
-n8n's creator guidelines shape every file: one yellow overview note of 100 to 300 words, white section notes under 50 words, user settings in one Configuration node, and no credentials or pinned data. The package is not verified by n8n yet, so the overview notes of templates that use it say a self-hosted n8n is required; update them once it is verified.
+n8n's creator guidelines shape every file: one yellow overview note of 100 to 300 words, white section notes under 50 words, user settings in one Configuration node, and no credentials or pinned data. The package is approved but not yet live as a verified node (see [[releases#n8n verification]]), so the overview notes of templates that use it say a self-hosted n8n is required; update them once it is live.
 
 References to a loop's current item use `.first(1)` rather than `.item`, because a Code node that merges items breaks n8n's item pairing.
 

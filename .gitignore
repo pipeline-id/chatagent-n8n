@@ -9,3 +9,4 @@ lat.md/.cache
 .vscode/settings.json
 
 .env*
+.lat-build
