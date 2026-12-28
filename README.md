@@ -71,6 +71,14 @@ Every operation exposes an `action` and `description` used by n8n's AI Agent to 
 **Reply to a conversation from an AI Agent**
 `Chat Trigger` → `AI Agent` (with the ChatAgent node added as a tool, `usableAsTool: true`) → the agent calls `Conversation / Send Message` directly to reply, no separate HTTP node needed.
 
+### Workflow templates
+
+Complete workflows to import with n8n's **Import from File**. Setup steps are in each workflow's yellow note.
+
+- [Lead form to CRM deal](templates/lead-form-to-crm-deal.json) — cleans form leads, matches the contact, and keeps one open deal per person.
+- [WhatsApp reply window alerts](templates/whatsapp-reply-window-alerts.json) — posts to Slack before the 24-hour reply window of an unanswered conversation closes.
+- [Stalled deal next-step tasks](templates/stalled-deal-next-step-tasks.json) — Claude reads the latest conversation of each stalled deal and adds a suggested task.
+
 ## Error Handling
 
 Errors surface as standard n8n HTTP errors (status code + response body); the most common ones:

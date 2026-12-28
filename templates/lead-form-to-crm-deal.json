@@ -1,0 +1,545 @@
+{
+  "name": "Turn form leads into ChatAgent deals without duplicates",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps sales teams that sell over chat turn website enquiries into one clean deal per person. An n8n form collects the lead. The workflow checks the email address, converts the phone number to international format, then creates or updates the contact in ChatAgent. If the contact already has an open deal in any pipeline, the enquiry is saved as a note on it. Otherwise a new deal is created in the pipeline you choose. A lead with no usable email or phone is asked to submit again, and nothing is saved.\n\n### Setup\n1. Install the community node `n8n-nodes-chatagent` 1.1.2 or later. It needs a self-hosted n8n: [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).\n2. Add a ChatAgent API credential and select it in every ChatAgent node. The key needs access to contacts, pipelines and deals.\n3. In **Configuration**, set the pipeline ID (the part after `/pipelines/` in the ChatAgent address bar) and your default country code.\n4. Submit the form twice with the same email. Expect one deal with two notes.\n\n### Customization\nAdd fields to the form and include them in the note text in **Check and clean lead**.\n\n**Limits:** contacts match on phone first, then email. The form is public, so treat submitted details as unverified.",
+        "height": 700,
+        "width": 460
+      },
+      "id": "2fbc450a-6e08-4156-a83b-bd2ed76721e4",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Collect and check the lead\nNeeds a valid email or phone. An invalid phone is kept in the note, not saved to the contact.",
+        "height": 400,
+        "width": 860,
+        "color": 7
+      },
+      "id": "2acf4cb1-8b47-46a8-ae8f-4bb4d3b086a2",
+      "name": "Section: check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Find the contact and any open deal\nA deal counts as open unless its stage is marked won or lost, whichever pipeline it is in.",
+        "height": 400,
+        "width": 1060,
+        "color": 7
+      },
+      "id": "65fc87f1-0c2f-4dce-a022-76b0ce6028fe",
+      "name": "Section: match",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Save to one deal\nRepeat enquiries add a note to the open deal instead of creating another.",
+        "height": 400,
+        "width": 1060,
+        "color": 7
+      },
+      "id": "ddca634f-3628-4b90-a8d2-24716bb7a1f3",
+      "name": "Section: save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Ask for valid details\nNothing has been written to the CRM at this point.",
+        "height": 320,
+        "width": 420,
+        "color": 7
+      },
+      "id": "92096c94-cf07-4425-a1bc-abd363388727",
+      "name": "Section: retry",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Contact our team",
+        "formDescription": "Tell us what you need and we will get back to you.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "placeholder": "Alex Example",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "placeholder": "alex@example.com"
+            },
+            {
+              "fieldLabel": "Phone",
+              "placeholder": "+1 555 010 0100"
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "10d7692e-10af-4db8-ad73-a0bc83a16a26",
+      "name": "Lead form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -160,
+        60
+      ],
+      "webhookId": "6ef382cc-9161-4c98-a7ac-1e5fc61c35a0"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "013fe790-e704-4f0b-ad24-ed8a85a67007",
+              "name": "pipelineId",
+              "value": "REPLACE_WITH_PIPELINE_ID",
+              "type": "string"
+            },
+            {
+              "id": "7e54a45f-a71f-4e0c-a996-24ebcfba2ce5",
+              "name": "defaultCountryCode",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "019bfdf5-0016-4459-a31a-61ae01b35525",
+              "name": "dealTitlePrefix",
+              "value": "Website enquiry",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f2deead2-bf15-45bd-a2c9-f535fc95d1fc",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        60,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const form = $('Lead form').first().json;\nconst config = $('Configuration').first().json;\nconst text = (value) => String(value ?? '').trim();\n\nconst rawEmail = text(form.Email).toLowerCase();\nconst email = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(rawEmail) ? rawEmail : '';\n\n// ChatAgent only accepts E.164 phones: \"+\", country code, 15 digits at most.\nconst rawPhone = text(form.Phone);\nconst countryCode = text(config.defaultCountryCode).replace(/\\D/g, '');\nlet digits = rawPhone.replace(/\\(0\\)/g, '').replace(/\\D/g, '');\nif (digits.startsWith('00')) digits = digits.slice(2);\nelse if (digits && !rawPhone.startsWith('+')) digits = countryCode + digits.replace(/^0/, '');\nconst phone = /^[1-9]\\d{7,14}$/.test(digits) ? '+' + digits : '';\n\nconst name = text(form.Name);\nconst note = [\n  config.dealTitlePrefix + ' from ' + name,\n  text(form.Message),\n  rawPhone && !phone ? 'Phone as typed (not valid): ' + rawPhone : '',\n  rawEmail && !email ? 'Email as typed (not valid): ' + rawEmail : '',\n].filter(Boolean).join('\\n\\n');\n\nreturn [{ json: { hasContactDetail: Boolean(email || phone), name, email, phone, note, dealTitle: config.dealTitlePrefix + ': ' + name } }];"
+      },
+      "id": "7c164081-cadd-4d7d-a58b-97523b1094f8",
+      "name": "Check and clean lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9ec0a1c3-cd13-40ac-a932-1a79790e4f12",
+              "leftValue": "={{ $json.hasContactDetail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b1e4e210-faa2-4010-a0be-c6156a1eb041",
+      "name": "Has a valid email or phone?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "We could not save your details",
+        "completionMessage": "Please go back and enter a valid email address or phone number so we can reply to you.",
+        "options": {}
+      },
+      "id": "3443452e-8184-4c37-a42e-09a68e13c775",
+      "name": "Ask for valid details",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        600,
+        460
+      ],
+      "webhookId": "165e6d21-e0a2-4c9e-ab32-ca05f90e0fa7"
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $json.email }}",
+        "phone": "={{ $json.phone }}",
+        "additionalFields": {
+          "displayName": "={{ $json.name }}"
+        }
+      },
+      "id": "472f1de4-7a5a-4ee4-a757-c0c7aa6657a6",
+      "name": "Create or update contact",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        740,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "pipeline",
+        "operation": "getAll"
+      },
+      "id": "3e9bf868-746d-4390-a52f-04507dc7e304",
+      "name": "List pipelines",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        960,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "pipeline",
+        "operation": "getStages",
+        "pipelineId": "={{ $json.id }}"
+      },
+      "id": "cbd8c60b-e2f1-4db2-a38e-d309ba10c5e2",
+      "name": "List stages of each pipeline",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        1180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "getDeals",
+        "contactId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create or update contact').first().json.id }}"
+        }
+      },
+      "id": "a7c48c0b-8caa-4841-ae11-a822e4731019",
+      "name": "Get deals of this contact",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        1400,
+        60
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Stages marked won or lost are closed; every other stage is open.\nconst closedStageIds = new Set(\n  $('List stages of each pipeline').all()\n    .filter((item) => item.json.isWon || item.json.isLost)\n    .map((item) => item.json.id),\n);\nconst openDeal = $input.all()\n  .map((item) => item.json)\n  .find((deal) => deal.id && !closedStageIds.has(deal.stageId));\n\nreturn [{ json: { hasOpenDeal: Boolean(openDeal), id: openDeal?.id ?? '', pipelineId: openDeal?.pipelineId ?? '' } }];"
+      },
+      "id": "6343ece9-6fce-45f8-a201-ee8c3194b459",
+      "name": "Find open deal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cafbf831-c0c7-441e-a976-0417ef54ca0d",
+              "leftValue": "={{ $json.hasOpenDeal }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "06ea5818-277c-4b73-a6f3-c72d6e07ed06",
+      "name": "Has an open deal?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "deal",
+        "operation": "create",
+        "pipelineId": "={{ $('Configuration').first().json.pipelineId }}",
+        "contactId": "={{ $('Create or update contact').first().json.id }}",
+        "title": "={{ $('Check and clean lead').first().json.dealTitle }}",
+        "additionalFields": {}
+      },
+      "id": "ceda0dba-d214-435f-a2c5-4bd1927e946b",
+      "name": "Create deal",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        2080,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "deal",
+        "operation": "addNote",
+        "pipelineId": "={{ $json.pipelineId }}",
+        "dealId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "body": "={{ $('Check and clean lead').first().json.note }}"
+      },
+      "id": "c3cae4b8-0184-4081-a03e-6b4f6d1c0c7f",
+      "name": "Add enquiry note to deal",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        2340,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Thank you",
+        "completionMessage": "We received your message and will reply soon.",
+        "options": {}
+      },
+      "id": "11cb21b2-388f-4535-aa9f-040571eaad7f",
+      "name": "Thank the lead",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        40
+      ],
+      "webhookId": "71d3e8b4-2792-45e4-a680-4f4f7fbddc58"
+    }
+  ],
+  "connections": {
+    "Lead form": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Check and clean lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check and clean lead": {
+      "main": [
+        [
+          {
+            "node": "Has a valid email or phone?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has a valid email or phone?": {
+      "main": [
+        [
+          {
+            "node": "Create or update contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask for valid details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update contact": {
+      "main": [
+        [
+          {
+            "node": "List pipelines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List pipelines": {
+      "main": [
+        [
+          {
+            "node": "List stages of each pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List stages of each pipeline": {
+      "main": [
+        [
+          {
+            "node": "Get deals of this contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get deals of this contact": {
+      "main": [
+        [
+          {
+            "node": "Find open deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find open deal": {
+      "main": [
+        [
+          {
+            "node": "Has an open deal?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has an open deal?": {
+      "main": [
+        [
+          {
+            "node": "Add enquiry note to deal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create deal": {
+      "main": [
+        [
+          {
+            "node": "Add enquiry note to deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add enquiry note to deal": {
+      "main": [
+        [
+          {
+            "node": "Thank the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

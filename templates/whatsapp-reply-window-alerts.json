@@ -1,0 +1,319 @@
+{
+  "name": "Alert Slack before unanswered WhatsApp reply windows close",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nWhatsApp only lets a business send free-form replies for 24 hours after the customer's last message. This workflow helps support and sales teams reply before that window closes. Every 15 minutes it lists open WhatsApp conversations in ChatAgent, keeps those whose window closes soon, and reads their latest messages. If the customer wrote last, it posts a Slack alert with the time left, a message preview and a link to the conversation. Each window triggers one alert, and a new customer message opens a new window.\n\n### Setup\n1. Install the community node `n8n-nodes-chatagent` 1.1.2 or later. It needs a self-hosted n8n: [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).\n2. Add a ChatAgent API credential whose key can read conversations, and select it in both ChatAgent nodes.\n3. Connect Slack and invite the Slack app to your alert channel.\n4. In **Configuration**, set the channel name and how many minutes before closing to alert.\n5. Send a WhatsApp message to your number, set the alert time to 1500 minutes, and run the workflow. Set it back before activating.\n\n### Customization\nChange the schedule, or filter conversations by tag or assignee.\n\n**Limits:** replies from an AI agent count as answers. Alerts include customer names and message text, so use a private channel.",
+        "height": 700,
+        "width": 460
+      },
+      "id": "292b0dee-1b3d-4b27-a855-6f141008b726",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Find windows about to close\nChatAgent returns the closing time of each window. Expired windows are skipped.",
+        "height": 400,
+        "width": 900,
+        "color": 7
+      },
+      "id": "bd6fd785-eda2-40d2-a0b0-8a070a76ca58",
+      "name": "Section: find",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Keep unanswered conversations\nInternal team messages do not count as a reply.",
+        "height": 400,
+        "width": 520,
+        "color": 7
+      },
+      "id": "cce7b826-e776-420f-a8f2-36ec485377c3",
+      "name": "Section: unanswered",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Alert once per window\nIf Slack still fails after its retries, that alert is not sent again.",
+        "height": 400,
+        "width": 560,
+        "color": 7
+      },
+      "id": "2e86f56c-32a4-4956-ac4e-392df450445d",
+      "name": "Section: alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "6bcb4bed-03c8-4339-a42e-3a1f38b3a81c",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -160,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e83c8126-7cc3-4275-ac4a-5d00c16c00de",
+              "name": "slackChannel",
+              "value": "REPLACE_WITH_CHANNEL_NAME",
+              "type": "string"
+            },
+            {
+              "id": "4d47ea3b-f814-4914-a6f9-3d19c3e252bd",
+              "name": "alertMinutesBeforeClose",
+              "value": 120,
+              "type": "number"
+            },
+            {
+              "id": "d6162d58-0091-437c-af13-7d1a4e20e862",
+              "name": "appUrl",
+              "value": "https://app.chatagent.so",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c47fc687-0bba-4f17-ac51-65ccf74996fd",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        60,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "conversation",
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {
+          "channelType": "whatsapp",
+          "status": "open"
+        }
+      },
+      "id": "5656946e-6b1c-4eec-ad6a-9c7299d804cd",
+      "name": "Get open WhatsApp conversations",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        280,
+        60
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const limit = Number($('Configuration').first().json.alertMinutesBeforeClose);\n\nreturn $input.all()\n  .map(({ json }) => ({\n    ...json,\n    minutesLeft: Math.floor((Date.parse(json.sessionOpenUntil ?? '') - Date.now()) / 60000),\n  }))\n  // No window gives NaN, which fails both comparisons.\n  .filter((conversation) => conversation.minutesLeft > 0 && conversation.minutesLeft <= limit)\n  .map((json) => ({ json }));"
+      },
+      "id": "6b694667-5d84-4f18-ab7d-358382089f43",
+      "name": "Keep windows closing soon",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "conversation",
+        "operation": "getMessages",
+        "conversationId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "returnAll": false,
+        "limit": 20,
+        "simplify": false
+      },
+      "id": "4de15625-d083-4842-aa4a-498929925664",
+      "name": "Get latest messages",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        780,
+        60
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Find the newest customer-visible message of each conversation.\nconst latest = new Map();\nfor (const { json: message } of $input.all()) {\n  if (message.messageType === 'internal' || message.isDeleted) continue;\n  const current = latest.get(message.conversationId);\n  if (!current || Date.parse(message.createdAt) > Date.parse(current.createdAt)) {\n    latest.set(message.conversationId, message);\n  }\n}\n\n// Escaping stops customer text from pinging @channel or faking links in Slack.\nconst escape = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst appUrl = $('Configuration').first().json.appUrl;\n\nreturn $('Keep windows closing soon').all()\n  .map((item) => item.json)\n  .filter((conversation) => latest.get(conversation.id)?.direction === 'inbound')\n  .map((conversation) => {\n    const preview = String(latest.get(conversation.id).contentText || '(no text)').slice(0, 200);\n    return { json: {\n      windowKey: conversation.id + '|' + conversation.sessionOpenUntil,\n      text: [\n        ':hourglass_flowing_sand: *' + escape(conversation.contactDisplayName || 'Unknown contact') + '* is waiting for a WhatsApp reply. ' + conversation.minutesLeft + ' minutes left.',\n        '> ' + escape(preview).replace(/\\n/g, '\\n> '),\n        (conversation.assignedUserId ? 'Assigned' : 'Unassigned') + ' | <' + appUrl + '/inbox?id=' + conversation.id + '|Open conversation>',\n      ].join('\\n'),\n    } };\n  });"
+      },
+      "id": "b9139191-c7b9-4ae1-aa8d-51c42bd2ba58",
+      "name": "Keep unanswered conversations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.windowKey }}",
+        "options": {}
+      },
+      "id": "f1990f56-7402-4d52-aab8-8353500cb87a",
+      "name": "Skip windows already alerted",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Configuration').first().json.slackChannel }}"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "932bb8fb-693a-4ed8-ad89-3adefb33b1ff",
+      "name": "Post alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1620,
+        60
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "webhookId": "c25033a9-7271-4dbb-ab7e-73ac79261230"
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Get open WhatsApp conversations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get open WhatsApp conversations": {
+      "main": [
+        [
+          {
+            "node": "Keep windows closing soon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep windows closing soon": {
+      "main": [
+        [
+          {
+            "node": "Get latest messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get latest messages": {
+      "main": [
+        [
+          {
+            "node": "Keep unanswered conversations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep unanswered conversations": {
+      "main": [
+        [
+          {
+            "node": "Skip windows already alerted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip windows already alerted": {
+      "main": [
+        [
+          {
+            "node": "Post alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
