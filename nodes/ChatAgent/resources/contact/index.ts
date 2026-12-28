@@ -7,6 +7,7 @@ import { contactGetManyDescription } from './getAll';
 import { contactUpdateDescription } from './update';
 import { contactDeleteDescription } from './deleteContact';
 import { contactUpsertDescription } from './upsert';
+import { contactSearchDescription } from './search';
 
 const showOnlyForContacts = {
 	resource: ['contact'],
@@ -67,6 +68,29 @@ export const contactDescription: INodeProperties[] = [
 				value: 'getAll',
 				action: 'Get many contacts',
 				description: "List an organization's contacts",
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/contacts',
+					},
+					output: {
+						postReceive: [
+							{
+								type: 'rootProperty',
+								properties: {
+									property: 'data.items',
+								},
+							},
+						],
+					},
+				},
+			},
+			{
+				name: 'Search',
+				value: 'search',
+				action: 'Search contacts',
+				description:
+					'Search contacts by name, email, or phone. Use this to find an existing customer before creating a new one or before acting on their record.',
 				routing: {
 					request: {
 						method: 'GET',
@@ -147,7 +171,8 @@ export const contactDescription: INodeProperties[] = [
 	...contactDeleteDescription,
 	...contactUpsertDescription,
 	...contactGetDealsDescription,
-	...outputFields('contact', { ...showOnlyForContacts, operation: ['create', 'get', 'getAll', 'update'] }, 3),
+	...contactSearchDescription,
+	...outputFields('contact', { ...showOnlyForContacts, operation: ['create', 'get', 'getAll', 'search', 'update'] }, 3),
 	...outputFields('contact', { ...showOnlyForContacts, operation: ['upsert'] }, 3, 'customer'),
 	...outputFields('deal', { ...showOnlyForContacts, operation: ['getDeals'] }, 3),
 ];

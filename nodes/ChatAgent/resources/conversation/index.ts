@@ -102,7 +102,8 @@ export const conversationDescription: INodeProperties[] = [
 				name: 'Get Messages',
 				value: 'getMessages',
 				action: 'Get conversation messages',
-				description: 'List the messages in a conversation',
+				description:
+					'List the messages in a conversation, most recent first. Use this to see prior messages and any promises made before deciding what to do next.',
 				routing: {
 					request: {
 						method: 'GET',
@@ -125,7 +126,7 @@ export const conversationDescription: INodeProperties[] = [
 				value: 'sendMessage',
 				action: 'Send conversation message',
 				description:
-					'Send a message on a conversation: a text to the contact, or an internal message only the team sees in the inbox',
+					'Send a message on an existing conversation. By default it is a text sent to the customer over the channel the conversation uses (e.g. WhatsApp); set Message Type to Internal for a message only the team sees in the inbox.',
 				routing: {
 					request: {
 						method: 'POST',

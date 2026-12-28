@@ -20,6 +20,7 @@ export const conversationSendMessageDescription: INodeProperties[] = [
 		displayOptions: {
 			show: showOnlyForConversationSendMessage,
 		},
+		description: 'Text of the message. It is sent to the customer unless Message Type is Internal.',
 		routing: {
 			send: {
 				type: 'body',
@@ -46,6 +47,7 @@ export const conversationSendMessageDescription: INodeProperties[] = [
 					{ name: 'Internal', value: 'internal', description: 'Internal message in the inbox thread, visible to the team only and not sent to the contact' },
 				],
 				default: 'text',
+				description: 'Whether the message goes to the customer (Text) or stays in the team inbox (Internal)',
 				routing: {
 					send: {
 						type: 'body',

@@ -10,7 +10,7 @@ The one exception is the polling trigger node (see below), which has a hand-writ
 
 See chatagent-api's own `lat.md/api` docs for the full HTTP surface this node draws from.
 
-The node sets `usableAsTool: true`, so the whole node (every resource/operation) is directly pickable as a tool by n8n's AI Agent node — no separate tool-node wrapper needed. Each operation's `action` + `description` (set per-option in every resource's `index.ts`, e.g. Conversation's Send Message: "Send a text or internal-note message on a conversation") is what the LLM sees when choosing which operation to call, so keep those strings accurate and specific when adding new operations. The node-level `description` is the same surface at tool-picker level: it enumerates the resources and domains ("Manage ChatAgent.so CRM contacts, companies, pipelines, and deals, and work the inbox: …") so the agent can match the tool to the request at all; `documentationUrl` points the n8n UI's Docs link at ChatAgent's homepage.
+The node sets `usableAsTool: true`, so the whole node (every resource/operation) is directly pickable as a tool by n8n's AI Agent node — no separate tool-node wrapper needed. Each operation's `action` + `description` (set per-option in every resource's `index.ts`, e.g. Conversation's Send Message: "Send a message on an existing conversation. By default it is a text sent to the customer…") is what the LLM sees when choosing which operation to call, so keep those strings accurate and specific when adding new operations. The node-level `description` is the same surface at tool-picker level: it enumerates the resources and domains ("Manage ChatAgent.so CRM contacts, companies, pipelines, and deals, and work the inbox: …") so the agent can match the tool to the request at all; `documentationUrl` points the n8n UI's Docs link at ChatAgent's homepage.
 
 The node is declarative — routing blocks build every HTTP request, there is no `execute()` method — with one area of hand-written code: [[nodes/ChatAgent/ChatAgent.node.ts#ChatAgent]]`'s `methods` — `listSearch` for the v2 resource locators (see below) and `loadOptions`, which fills the dynamic options dropdowns by calling chatagent-api. Five loaders exist: `getOrgMembers` (Assign's User ID, from `GET /auth/org-members` — each member's `userId` is the option value, `user.name (user.email)` the label), `getPipelines` (`GET /pipelines`, non-archived only, `isDefault` shown as a description), `getStages` (`GET /pipelines/:pipelineId/stages`, re-fetched whenever the pipeline changes via `loadOptionsDependsOn`), `getTags` (`GET /tags?limit=100`), and `getLostReasons` (see Deal resource). All go through a shared [[nodes/ChatAgent/shared/loadOptionsApi.ts#loadOptionsApiGet]] helper that authenticates via `helpers.httpRequestWithAuthentication`, so the `x-api-key` header comes from the credential's own `authenticate` config, not a hand-set header — this repo's ESLint `no-http-request-with-manual-auth` rule enforces that.
 
@@ -38,17 +38,17 @@ The modes are written as literals under a `modes` key and then filtered, rather 
 
 By URL regexes come from [[nodes/ChatAgent/shared/idLocator.ts#ID_FIELD_SPECS]], matched against real app links and deliberately not pinned to the host: contact `/customers/<id>`, company `/customers/companies/<id>` (the hex-only UUID group keeps the contact regex from matching it), conversation `/inbox?id=<id>`, deal `/pipelines/<pipelineId>/deals?dealId=<id>` (extracts the deal, not the pipeline; Pipeline stays a separate `loadOptions` dropdown, so the mode hint warns a mismatch returns 404). Addresses have no app page, so no URL mode.
 
-Out of scope for now: body-reference IDs (Contact `companyId`, Deal `contactId`/`companyId`), `messageId`, filter fields, and the three single-purpose AI tool nodes, which keep plain strings.
+Out of scope for now: body-reference IDs (Contact `companyId`, Deal `contactId`/`companyId`), `messageId` and filter fields, which keep plain strings.
 
 ### Simplified output (v3)
 
 Node version 3 adds n8n's Simplify toggle, or an Output choice when the node runs as an AI tool, because most ChatAgent records have more than 10 fields.
 
-[[nodes/ChatAgent/shared/outputFields.ts#outputFields]] emits the fields per operation group: Simplify when `@tool` is false; Output (Simplified, Raw, Selected Fields) and its field picker when true. Each field carries its own `postReceive` function, which runs after the operation's `rootProperty` step, so versions that hide the fields still return the raw record. [[nodes/ChatAgent/shared/outputFields.ts#shapeRecord]] does the shaping; an upsert response `{ action, customer }` becomes the shaped record plus `action`, which takes the place of `updatedAt` when simplified so the record stays within 10 fields. Search Messages hits have no `id`, so their entity names `messageId` as the key that Selected Fields always includes. The three single-purpose AI nodes and the trigger (Simplify only) gained the same in their version 2.
+[[nodes/ChatAgent/shared/outputFields.ts#outputFields]] emits the fields per operation group: Simplify when `@tool` is false; Output (Simplified, Raw, Selected Fields) and its field picker when true. Each field carries its own `postReceive` function, which runs after the operation's `rootProperty` step, so versions that hide the fields still return the raw record. [[nodes/ChatAgent/shared/outputFields.ts#shapeRecord]] does the shaping; an upsert response `{ action, customer }` becomes the shaped record plus `action`, which takes the place of `updatedAt` when simplified so the record stays within 10 fields. Search Messages hits have no `id`, so their entity names `messageId` as the key that Selected Fields always includes. The trigger (Simplify only) gained the same in its version 2.
 
 ### Contact resource
 
-[[nodes/ChatAgent/resources/contact/index.ts#contactDescription]] covers Create/Get/Get Many/Update/Delete against chatagent-api's `/contacts` routes.
+[[nodes/ChatAgent/resources/contact/index.ts#contactDescription]] covers Create/Get/Get Many/Search/Update/Delete against chatagent-api's `/contacts` routes.
 
 Get Many implements page-based pagination (`page`/`limit` query params, not offset) via a `generic`-type `routing.operations.pagination` on the "Return All" field, since chatagent-api's list endpoints return `{ items, total, page, limit }` rather than a link header.
 
@@ -59,6 +59,8 @@ Get Many's Filters collection exposes the list endpoint's main filter set — `c
 Create refuses duplicates: chatagent-api's `POST /contacts` returns 409 when a contact with the same email or phone exists, unless the body sets `acknowledgeIdentityMatch` (Create's "Allow Duplicate" option). Phones must be E.164 on Create, Update and Upsert, so the Phone fields say so.
 
 Create or Update ([[nodes/ChatAgent/resources/contact/upsert.ts#contactUpsertDescription]]) posts to `POST /contacts/upsert`, which matches on phone first, then email, and returns `{ action: 'created' | 'updated', customer }` under `data`. Its Email and Phone fields send blank values as `undefined` so JSON drops them, since an empty string fails the API's email/E.164 checks. This is the operation for syncing contacts from other tools; a retried call updates the same contact as long as its phone or email still matches. The API takes no idempotency key or source record ID, so a retry after both changed creates a second contact.
+
+Search ([[nodes/ChatAgent/resources/contact/search.ts#contactSearchDescription]]) is `GET /contacts` again, with only a required Query (sent as `search`) and a Limit. It exists for the AI Agent: finding a customer by name, email or phone should not mean working through Get Many's Filters collection and Return All. It replaced the ChatAgent Search Customer node.
 
 Get Deals (`GET /contacts/:id/deals`) lists one contact's deals across pipelines, unpaginated.
 
@@ -127,29 +129,17 @@ Template sends are impossible with an API key: `POST /message-templates/:id/send
 
 Other chatagent-api domains (knowledge base, agents) are not yet covered — add a sibling `resources/<name>/` directory following the same index.ts + operation-file pattern when needed.
 
-## ChatAgent Search Customer node
+## Single regular node
 
-[[nodes/ChatAgentSearchCustomer/ChatAgentSearchCustomer.node.ts#ChatAgentSearchCustomer]] is a single-purpose sibling node — `GET /contacts?search=...` only — that exists to give the n8n AI Agent a narrow, crisp tool instead of making it navigate the main ChatAgent node's full Resource/Operation surface.
+The package registers one regular node, ChatAgent, plus the trigger. n8n verifies a community package only if it has a single regular node (`@n8n/community-nodes/single-regular-node`); triggers and AI nodes don't count.
 
-The main [[nodes/ChatAgent/ChatAgent.node.ts#ChatAgent]] node's `usableAsTool: true` already makes it pickable by the AI Agent, but as *one* tool covering every resource and operation — the LLM has to fill Resource, Operation, and every field itself, which is close to the generic `action`/`payload` shape that's hard for an LLM to use reliably. A dedicated node per common AI action avoids that: this node exposes only `Query` (required, free-text over name/email/phone) and `Limit` (default 50) as fillable parameters — everything else the request needs (`GET /contacts`, the `data.items` response unwrap) is fixed on a `type: 'hidden'` field, invisible to both the n8n UI and the AI Agent's tool schema.
+Version 1 also shipped three single-purpose nodes for the AI Agent: ChatAgent Search Customer, Conversation History and Send Message. n8n's review rejected them, so version 2 removed them and the main node covers each: Contact Search, Conversation Get Messages and Conversation Send Message. New AI-facing actions go in as operations with few, required fields and a specific `description`, never as new nodes.
 
-It shares the same `chatAgentApi` credential and `requestDefaults.baseURL` expression as the main node (see above), and is registered as its own entry in `package.json`'s `n8n.nodes` array and its own `ChatAgentSearchCustomer.node.json` codex file, since n8n treats each node type as a separate file rather than a resource within one node. Add further single-purpose AI-tool nodes the same way rather than growing this one node past its one action.
+One guarantee went with them. The old Send Message node fixed `messageType: 'text'`, so it could only message the customer. Conversation Send Message lets the caller choose Internal, so its operation, Content and Message Type descriptions state that it sends to the customer by default.
 
-## ChatAgent Conversation History node
+An agent goes from customer to conversation with Conversation Get Many's `Contact ID` filter.
 
-[[nodes/ChatAgentConversationHistory/ChatAgentConversationHistory.node.ts#ChatAgentConversationHistory]] is a single-purpose sibling node — `GET /conversations/:id/messages` only — built the same way as [[nodes/ChatAgentSearchCustomer/ChatAgentSearchCustomer.node.ts#ChatAgentSearchCustomer]].
-
-A hidden `operation` field carries the fixed request and `data.messages` unwrap, leaving only `Conversation ID` (required) and `Limit` (default 50) fillable by the AI Agent. It intentionally does not expose the main Conversation resource's `returnAll`/cursor pagination or `direction` field — an AI tool call is a single request-response turn, so unbounded pagination isn't a fit; an agent that needs older messages should raise `Limit` or call again with judgement, not auto-paginate.
-
-## ChatAgent Send Message node
-
-[[nodes/ChatAgentSendMessage/ChatAgentSendMessage.node.ts#ChatAgentSendMessage]] is a single-purpose sibling node — `POST /conversations/:id/messages` only — exposing just `Conversation ID` and `Message` to the AI Agent.
-
-Its hidden `operation` field fixes `messageType: 'text'` via a static `routing.send.value` (the same "field with a literal `send.value` rather than the field's own value" pattern Contact Get Many's `Return All` pagination uses), so this tool can only ever send a customer-visible message — never silently write an internal note — unlike the main node's Send Message operation, which exposes `messageType` as a choice.
-
-Both nodes need a `Conversation ID`. A workflow goes from customer to conversation with Conversation Get Many's `Contact ID` filter, which chatagent-api now accepts.
-
-The tools.md roadmap's other two proposed tools — Relationship Memory and Create Follow-up — have no backing chatagent-api endpoint yet (no `follow-up` or `memory` concept exists in its modules as of this writing); building either here would call a route that doesn't exist. They stay unbuilt until chatagent-api adds the underlying feature.
+The tools.md roadmap's other two proposed tools, Relationship Memory and Create Follow-up, have no backing chatagent-api endpoint yet. They stay unbuilt until chatagent-api adds the feature.
 
 ## ChatAgent Trigger node
 
@@ -173,7 +163,7 @@ The `test/` directory holds vitest coverage over the declarative node/credential
 
 Those are the pagination continue/cursor expressions (page-based for Contact/Company, cursor-based for Deal/Conversation), the Assign-conversation empty-to-`null` value expression, the Base URL normalization expression (trim + default-empty-to-production + trailing-slash strip, shared by `requestDefaults.baseURL` and the credential test), and the path-ID trim/encode wrapper, which a structural test asserts on every routing URL that interpolates a `$parameter`. Since `routing` expression strings (`={{ ... }}`) are evaluated by n8n's own expression engine at runtime, not by this package, tests don't `eval`/`new Function` them — this repo's ESLint config (`@n8n/community-nodes/no-dangerous-functions`) forbids that anyway. Instead each test asserts the expression's exact source string (catches accidental edits) alongside a hand-written pure-JS function mirroring its intended semantics (catches logic regressions) — see [[test/pagination.test.ts]] for the pattern, which replays the loop from n8n-core's routing engine. [[test/resource-locator.test.ts]] covers the v2 fields: v1/v2 twin pairing, From List first, UUID validation, URL extraction against the real app links, and the `listSearch` request URLs/pagination via a mocked `ILoadOptionsFunctions`. The `methods.loadOptions` helpers are only asserted for wiring — every `loadOptionsMethod` used by a field must name a loader that actually exists, and the stage dropdowns must re-fetch on pipeline change — in [[test/load-options.test.ts]], since exercising their HTTP calls needs a live credential.
 
-[[test/chatagent-search-customer-node.test.ts]] covers the Search Customer node the same way as [[test/chatagent-node.test.ts]] covers the main node, plus asserting the hidden operation field's fixed `GET /contacts` routing and that only `query`/`limit` are non-hidden (i.e. exposed to the AI Agent tool schema). [[test/chatagent-conversation-history-node.test.ts]] and [[test/chatagent-send-message-node.test.ts]] follow the identical pattern for their own hidden-field routing and fillable-parameter set.
+[[test/chatagent-node.test.ts]] also pins `package.json`'s node list to the main node and the trigger, and Contact Search's request, `data.items` unwrap and field set (Query, Limit and the output options only).
 
 [[test/chatagent-trigger-node.test.ts]] covers the trigger's description (polling, no inputs, the three events) and [[nodes/ChatAgentTrigger/pollContacts.ts#pollContacts]] against a fake paged API: first-poll baseline, watermark advance, boundary-millisecond dedup, Updated vs. Added-or-Updated filtering, and multi-page fetches. It also drives the node's `poll()` with a mocked `IPollFunctions` to pin the request shape (credential, normalized Base URL, query params), the activate-then-emit sequence through static data, and manual mode leaving the watermark untouched.
 

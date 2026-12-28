@@ -8,6 +8,7 @@ ChatAgent.so is a CRM + AI inbox platform (contacts, companies, deals/pipelines,
 
 [Installation](#installation)
 [Operations](#operations)
+[Upgrading from 1.x](#upgrading-from-1x)
 [Credentials](#credentials)
 [Compatibility](#compatibility)
 [Usage](#usage)
@@ -23,7 +24,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 Every operation follows n8n's declarative-routing pattern (resource → operation → routing), so no custom `execute()` method is involved.
 
-- **Contact** — Create / Create or Update / Get / Get Deals / Get Many / Update / Delete against `/contacts`. Create or Update matches on phone, then email. Get Many uses page-based pagination and exposes filters (assignee, deal activity, pipeline/stage, tag, company, search, sort).
+- **Contact** — Create / Create or Update / Get / Get Deals / Get Many / Search / Update / Delete against `/contacts`. Create or Update matches on phone, then email. Search takes one query over name, email, or phone. Get Many uses page-based pagination and exposes filters (assignee, deal activity, pipeline/stage, tag, company, search, sort).
 - **Company** — Create / Create or Update / Get / Get Many / Update / Delete against `/companies`, same shape as Contact. Create or Update matches on domain, then name. Requires the org's `company_management` plan feature. The address operations currently need a signed-in user and return 401 with an API key.
 - **Pipeline** — read-only: Get Many (`/pipelines`) and Get Stages, for looking up `pipelineId`/`stageId` before working with deals.
 - **Deal** — Add Note / Create / Create Task / Get / Get Activities / Get Many / Update / Move / Delete against `/pipelines/:pipelineId/deals`. Move is a separate operation from Update because it triggers pipeline automation. Get Many uses cursor-based pagination.
@@ -44,6 +45,18 @@ Workflows saved before version 2 keep their plain text ID fields and run unchang
 **ChatAgent Trigger** starts a workflow when a contact is **added**, **updated**, or **added or updated**. ChatAgent has no outbound webhooks yet, so the trigger polls `/contacts` on the node's Poll Times schedule (minimum 1 minute). The first poll after activation only records where to start, so existing contacts are not replayed. "Fetch Test Event" returns the most recent matching contact.
 
 Not yet covered: knowledge base (documents/products), AI agent configuration, deal automation rules, and conversation media/delete. Template messages can't be sent from the node: ChatAgent only lets signed-in users send them — see [lat.md/nodes.md](lat.md/nodes.md) for the full breakdown of what's in and out of scope.
+
+## Upgrading from 1.x
+
+Version 2 removes the three single-purpose nodes, because a verified n8n community package may contain only one regular node. Workflows that use them need the ChatAgent node instead:
+
+| Removed node | Use in the ChatAgent node |
+|---|---|
+| ChatAgent Search Customer | Contact / Search (same Query and Limit) |
+| ChatAgent Conversation History | Conversation / Get Messages |
+| ChatAgent Send Message | Conversation / Send Message (the old Message field is now Content) |
+
+Send Message can also write an internal message. It sends to the customer unless Message Type is set to Internal.
 
 ## Credentials
 
