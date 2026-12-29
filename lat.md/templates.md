@@ -77,6 +77,40 @@ The agent can read the sheet but not write to it. It returns changes in a fixed 
 
 It is the base for a ChatAgent version, where contact search and Create or Update would replace the sheet.
 
+## Live test and submission status
+
+State on 2026-12-29 of each template: whether it has run on n8n Cloud against a real ChatAgent workspace, and where it stands in the n8n template library.
+
+Live runs used the verified node 2.0.0, with nodes that write or call AI pinned where noted.
+
+| Template | Live run | Library status |
+| --- | --- | --- |
+| Daily pipeline snapshot to Google Sheets | End to end: both sheet tabs written, a rerun updated rows in place, the priority email sent through Gmail | Submitted, under human review (creator portal template 26888) |
+| Stalled deal next-step tasks | ChatAgent reads and the next-task lookup ran; the AI step and task saves were pinned | Not submitted |
+| Won deal handover pages in Notion | ChatAgent chain from won stages to transcript ran on one won deal; Notion, OpenAI and the deal note were pinned | Not submitted |
+| New contact company enrichment | Main path ran, including company custom fields | Not submitted |
+| Lead form to CRM deal | Not run | Not submitted |
+| WhatsApp reply window alerts | Not run | Not submitted |
+| Telegram sales lead logger | No record of a run | Not submitted |
+
+### Submission flow
+
+A template goes through an AI check, then a description form, then human review, and a new creator can have only one template pending at a time.
+
+On the [creator dashboard](https://creators.n8n.io/dashboard), "Share new template" takes the JSON and runs the AI check. The "Finalize your submission" page then asks for a quick overview of 10 to 50 words, how-it-works and setup steps of 50 or more words each, and optional requirements and customization notes. The JSON can be replaced on that page; the title cannot be edited there, so the name in the first upload is the name reviewers see.
+
+Human review takes three to five business days. Three approved templates make the account a verified creator.
+
+### What the live runs taught
+
+Live runs found behavior that the offline tests in [[templates#Template tests]] cannot see, and each finding changed a template.
+
+- Deal Get Many returns `daysInStage` but never `nextTask`; only Contact Get Deals does. The stalled deal template therefore looks up each contact's deals, and the snapshot has no "without next step" column.
+- A Merge that enriches stages with totals puts unmatched stages last, so the snapshot sorts by `sortOrder` afterwards.
+- An imported workflow gets its ChatAgent credential assigned automatically, but Google Sheets and Gmail credentials must be chosen by hand.
+- The Notion nodes refuse to start without a selected data source, so that template needs a database with the handover properties before any run.
+- Custom field keys that are not defined in ChatAgent are dropped without an error, so the enrichment template needs its fields created first.
+
 ## Template tests
 
 [[test/templates.test.ts]] checks each template against the creator guidelines and, where used, the real ChatAgent node description, and runs the Code nodes on sample data.
