@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis workflow helps sales managers restart deals that have gone quiet. Each weekday morning it finds open deals in one ChatAgent pipeline that have stayed in the same stage too long and have no next task. For each one it reads the contact's latest conversation, and Claude suggests one next step based on what was said. The suggestion is saved as a task on the deal, due the next day. Deals without a conversation get a plain check-in task. Nothing is sent to customers.\n\n### Setup\n1. Install the community node `n8n-nodes-chatagent` 1.1.2 or later. It needs a self-hosted n8n: [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).\n2. Add a ChatAgent API credential and select it in every ChatAgent node. The key needs access to pipelines, deals and conversations.\n3. Add an Anthropic credential to **Claude**.\n4. In **Configuration**, set the pipeline ID (the part after `/pipelines/` in the ChatAgent address bar), the days before a deal counts as stalled, and the maximum deals per run.\n5. Set the maximum to 1, run the workflow, and check the new task on the deal.\n\n### Customization\nEdit the prompt in **Suggest next step** to match your sales process.\n\n**Limits:** recent chat text is sent to Anthropic. Suggestions can be wrong, so review each task before acting on it.",
+        "content": "### How it works\nThis workflow helps sales managers restart deals that have gone quiet. Each weekday morning it finds open deals in one ChatAgent pipeline that have stayed in the same stage too long and have no next task. For each one it reads the contact's latest conversation, and Claude suggests one next step based on what was said. The suggestion is saved as a task on the deal, due the next day. Deals without a conversation get a plain check-in task. Nothing is sent to customers.\n\n### Setup\n1. Install the community node `n8n-nodes-chatagent` 1.1.2 or later. It is a verified node, so it installs from the nodes panel on n8n Cloud and self-hosted n8n: [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).\n2. Add a ChatAgent API credential and select it in every ChatAgent node. The key needs access to pipelines, deals, contacts and conversations.\n3. Add an Anthropic credential to **Claude**.\n4. In **Configuration**, set the pipeline ID (the part after `/pipelines/` in the ChatAgent address bar), the days before a deal counts as stalled, and the maximum deals per run.\n5. Set the maximum to 1, run the workflow, and check the new task on the deal.\n\n### Customization\nEdit the prompt in **Suggest next step** to match your sales process.\n\n**Limits:** recent chat text is sent to Anthropic. Suggestions can be wrong, so review each task before acting on it.",
         "height": 720,
         "width": 460
       },
@@ -18,9 +18,9 @@
     },
     {
       "parameters": {
-        "content": "## Find stalled deals\nSkips won and lost stages and deals that already have a next task, so reruns do not add duplicates.",
+        "content": "## Find stalled deals\nSkips won and lost stages. The deal list has no next tasks, so each contact's deals are read to leave out deals that already have one. Reruns then add no duplicates.",
         "height": 400,
-        "width": 1120,
+        "width": 1560,
         "color": 7
       },
       "id": "d1e40d21-e3cc-4e81-af0e-50cdfa0e340b",
@@ -44,7 +44,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        940,
+        1380,
         -120
       ]
     },
@@ -60,7 +60,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1980,
+        2420,
         -120
       ]
     },
@@ -76,7 +76,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1480,
+        1920,
         320
       ]
     },
@@ -175,7 +175,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const config = $('Configuration').first().json;\nconst closedStageIds = new Set(\n  $('Get pipeline stages').all()\n    .filter((item) => item.json.isWon || item.json.isLost)\n    .map((item) => item.json.id),\n);\n\nreturn $input.all()\n  .map((item) => item.json)\n  .filter((deal) => !closedStageIds.has(deal.stageId))\n  .filter((deal) => Number(deal.daysInStage) >= Number(config.stalledAfterDays))\n  .filter((deal) => !deal.nextTask)\n  .sort((a, b) => b.daysInStage - a.daysInStage)\n  .slice(0, Number(config.maxDealsPerRun))\n  .map(({ id, title, stageName, daysInStage, contactId, pipelineId, value, currency }) => ({\n    json: { id, title, stageName, daysInStage, contactId, pipelineId, value, currency },\n  }));"
+        "jsCode": "const config = $('Configuration').first().json;\nconst closedStageIds = new Set(\n  $('Get pipeline stages').all()\n    .filter((item) => item.json.isWon || item.json.isLost)\n    .map((item) => item.json.id),\n);\n\nreturn $input.all()\n  .map((item) => item.json)\n  .filter((deal) => deal.id && !closedStageIds.has(deal.stageId))\n  .filter((deal) => Number(deal.daysInStage) >= Number(config.stalledAfterDays))\n  .sort((a, b) => b.daysInStage - a.daysInStage)\n  .map(({ id, title, stageName, daysInStage, contactId, pipelineId, value, currency }) => ({\n    json: { id, title, stageName, daysInStage, contactId, pipelineId, value, currency },\n  }));"
       },
       "id": "5ff52ce7-4b3d-4c89-af3d-f3ca8b762932",
       "name": "Pick stalled deals",
@@ -195,7 +195,7 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        1000,
+        1440,
         60
       ]
     },
@@ -214,7 +214,7 @@
       "type": "n8n-nodes-chatagent.chatAgent",
       "typeVersion": 3,
       "position": [
-        1220,
+        1660,
         60
       ],
       "retryOnFail": true,
@@ -230,7 +230,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1400,
+        1840,
         60
       ]
     },
@@ -264,7 +264,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1580,
+        2020,
         60
       ]
     },
@@ -285,7 +285,7 @@
       "type": "n8n-nodes-chatagent.chatAgent",
       "typeVersion": 3,
       "position": [
-        1780,
+        2220,
         40
       ],
       "retryOnFail": true,
@@ -301,7 +301,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2020,
+        2460,
         60
       ]
     },
@@ -323,7 +323,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.7,
       "position": [
-        2220,
+        2660,
         60
       ],
       "retryOnFail": true,
@@ -343,7 +343,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2140,
+        2580,
         320
       ]
     },
@@ -357,7 +357,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        2380,
+        2820,
         320
       ]
     },
@@ -382,7 +382,7 @@
       "type": "n8n-nodes-chatagent.chatAgent",
       "typeVersion": 3,
       "position": [
-        2560,
+        3000,
         60
       ]
     },
@@ -407,8 +407,44 @@
       "type": "n8n-nodes-chatagent.chatAgent",
       "typeVersion": 3,
       "position": [
-        1660,
+        2100,
         460
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "getDeals",
+        "contactId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.contactId }}"
+        },
+        "simplify": false
+      },
+      "id": "6bb88a1d-120d-4d06-8e35-414af453f03d",
+      "name": "Get deals of each contact",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        940,
+        60
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deal / Get Many does not return a deal's next task. Contact / Get Deals does.\nconst config = $('Configuration').first().json;\nconst hasNextTask = new Map();\nfor (const { json: deal } of $input.all()) {\n  if (deal.id) hasNextTask.set(deal.id, Boolean(deal.nextTask));\n}\n\n// A deal that was not found is skipped, so an incomplete lookup never adds a duplicate task.\nreturn $('Pick stalled deals').all()\n  .map((item) => item.json)\n  .filter((deal) => hasNextTask.get(deal.id) === false)\n  .slice(0, Number(config.maxDealsPerRun))\n  .map((json) => ({ json }));"
+      },
+      "id": "ed6dcddf-74df-4597-8d54-b4708eab3bf9",
+      "name": "Keep deals without a next task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        60
       ]
     }
   ],
@@ -461,7 +497,7 @@
       "main": [
         [
           {
-            "node": "For each stalled deal",
+            "node": "Get deals of each contact",
             "type": "main",
             "index": 0
           }
@@ -592,6 +628,28 @@
           {
             "node": "Suggest next step",
             "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get deals of each contact": {
+      "main": [
+        [
+          {
+            "node": "Keep deals without a next task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep deals without a next task": {
+      "main": [
+        [
+          {
+            "node": "For each stalled deal",
+            "type": "main",
             "index": 0
           }
         ]

@@ -18,7 +18,7 @@ ChatAgent.so is a CRM + AI inbox platform (contacts, companies, deals/pipelines,
 
 ## Installation
 
-Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
+ChatAgent is a verified community node, so it can be installed from the nodes panel on n8n Cloud and on self-hosted n8n. Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
 
 ## Operations
 
@@ -91,6 +91,9 @@ Complete workflows to import with n8n's **Import from File**. Setup steps are in
 - [Lead form to CRM deal](templates/lead-form-to-crm-deal.json) — cleans form leads, matches the contact, and keeps one open deal per person.
 - [WhatsApp reply window alerts](templates/whatsapp-reply-window-alerts.json) — posts to Slack before the 24-hour reply window of an unanswered conversation closes.
 - [Stalled deal next-step tasks](templates/stalled-deal-next-step-tasks.json) — Claude reads the latest conversation of each stalled deal and adds a suggested task.
+- [New contact company enrichment](templates/new-contact-company-enrichment.json) — links each new contact with a work email to a company, profiled by Claude from its website.
+- [Morning sales priorities and pipeline log](templates/daily-pipeline-snapshot-google-sheets.json) — emails today's priorities through Gmail and logs deals, value and stalled deals per stage, plus WhatsApp inbox counts, to Google Sheets.
+- [Won deal handover pages in Notion](templates/won-deal-notion-handover.json) — creates a Notion page for each won deal with a handover OpenAI writes from the WhatsApp conversation.
 
 ## Error Handling
 

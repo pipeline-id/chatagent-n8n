@@ -1,0 +1,1245 @@
+{
+  "name": "Email morning sales priorities and log ChatAgent pipeline trends to Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow tells a sales team that sells over WhatsApp what to do first each morning, and keeps a daily record of the pipeline for trend charts. Every morning it reads one ChatAgent pipeline and the open WhatsApp conversations. It emails a short priority list through Gmail: unread conversations whose 24-hour reply window is still open, soonest to close first, and the stalled deals worth the most. The same run saves the number of deals, their value and the stalled count per stage, plus inbox counts, to a Google Sheet. Running it twice on one day updates that day's rows instead of adding new ones. It only reads from ChatAgent.\n\n### Setup\n1. Install the community node `n8n-nodes-chatagent` 2.0.0 or later. It is a verified node, so it installs from the nodes panel on n8n Cloud and self-hosted n8n: [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).\n2. Add a ChatAgent API credential and select it in the three ChatAgent nodes. The key needs access to pipelines, deals and conversations.\n3. In a Google Sheet, name one tab **Pipeline** and add this header row: Key, Date, Stage, Type, Deals, Value, Stalled deals. Name another tab **WhatsApp inbox** and add: Date, Open conversations, Unread, Unassigned, Reply window open.\n4. Connect Google Sheets in both Google Sheets nodes and Gmail in **Send priority email**.\n5. In **Configuration**, set the sheet link, the pipeline ID (the part after `/pipelines/` in the ChatAgent address bar), the address that receives the email, and the days before a deal counts as stalled.\n6. Run the workflow, then check the email and both tabs.\n\n### Customization\nChange the schedule or the list length, or copy the workflow for a second pipeline.\n\n**Limits:** values are added up without currency conversion. The workflow's timezone decides the day and the times shown.",
+        "height": 860,
+        "width": 460
+      },
+      "id": "52b6b4db-bbe4-4a06-abd8-ef2eeede8fd4",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Count deals per stage\nEvery stage gets a row, also when it holds no deals, so charts have no gaps. Won and lost stages never count as stalled.",
+        "height": 400,
+        "width": 1500,
+        "color": 7
+      },
+      "id": "436794ef-499f-4605-8894-f2a080503fd8",
+      "name": "Section: count",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Save the pipeline rows\nThe Key column joins the date and the stage. A second run on one day overwrites that row.",
+        "height": 400,
+        "width": 280,
+        "color": 7
+      },
+      "id": "7a81ffb8-ea0f-46b7-a4cf-cd7a919f8e57",
+      "name": "Section: save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1740,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Log the WhatsApp inbox\nOne row per day. A day with no open conversations is saved as zeros.",
+        "height": 400,
+        "width": 1140,
+        "color": 7
+      },
+      "id": "3f8ec9c8-ac8d-4e5d-9c04-adeea50c2517",
+      "name": "Section: inbox",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2040,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## List the stalled deals worth most\nOpen deals that have sat in one stage too long, highest value first.",
+        "height": 320,
+        "width": 1060,
+        "color": 7
+      },
+      "id": "afda368a-478c-43c2-8c41-66f5542e7259",
+      "name": "Section: deal list",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## List the conversations to reply to first\nUnread conversations whose 24-hour reply window is still open, soonest to close first.",
+        "height": 320,
+        "width": 940,
+        "color": 7
+      },
+      "id": "4e11344e-c07e-4775-acaa-db0ef200739f",
+      "name": "Section: reply list",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2260,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Send the morning email\nWaits for both lists and the saved rows, so the email and the sheet always show the same run.",
+        "height": 400,
+        "width": 740,
+        "color": 7
+      },
+      "id": "7d687d6b-1794-4215-9823-b64aadc18cc5",
+      "name": "Section: email",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3220,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b9399c86-e3e5-4839-92bd-b0a79451c5e2",
+      "name": "Every day at 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -160,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "401a5cca-c098-46d7-9304-b9a2ff5de522",
+              "name": "spreadsheetUrl",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_LINK",
+              "type": "string"
+            },
+            {
+              "id": "c3213a87-7f24-46f9-8546-be5c9c2a0064",
+              "name": "pipelineId",
+              "value": "REPLACE_WITH_PIPELINE_ID",
+              "type": "string"
+            },
+            {
+              "id": "cd2f6271-8915-47bd-86e2-7e89f694a252",
+              "name": "emailTo",
+              "value": "REPLACE_WITH_YOUR_EMAIL_ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "9aeff3bb-31c5-4ff2-aef3-4869b9a2fd47",
+              "name": "stalledAfterDays",
+              "value": 7,
+              "type": "number"
+            },
+            {
+              "id": "9194d268-27cd-47b7-94a8-8ba3f6ee2a92",
+              "name": "maxListItems",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "79e43f2b-6135-4878-bfd5-6f371103484e",
+              "name": "pipelineSheetName",
+              "value": "Pipeline",
+              "type": "string"
+            },
+            {
+              "id": "405ce287-0f00-439a-80f3-3720027dc1ed",
+              "name": "inboxSheetName",
+              "value": "WhatsApp inbox",
+              "type": "string"
+            },
+            {
+              "id": "6141c9ae-ec5c-4aa7-9f09-54d973d0a038",
+              "name": "appUrl",
+              "value": "https://app.chatagent.so",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "53b59d4e-b1c3-4c4b-8a27-a7af688c15d1",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        60,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "pipeline",
+        "operation": "getStages",
+        "pipelineId": "={{ $json.pipelineId }}"
+      },
+      "id": "d1ebb305-4d81-4e9b-a74d-80c7b87307b9",
+      "name": "Get pipeline stages",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        280,
+        60
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resource": "deal",
+        "operation": "getAll",
+        "pipelineId": "={{ $('Configuration').first().json.pipelineId }}",
+        "returnAll": true,
+        "filters": {},
+        "simplify": false
+      },
+      "id": "12a93dc5-4d89-4a0a-825e-9076acb4f79d",
+      "name": "Get pipeline deals",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        500,
+        60
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1abd851d-300a-4a40-920c-92a4f2a8b5b5",
+              "name": "stageId",
+              "value": "={{ $json.stageId ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "20618c71-a966-4114-b9f1-6f1c769c85ca",
+              "name": "dealId",
+              "value": "={{ $json.id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c7800e79-da7a-439a-9bcc-a2ace957924c",
+              "name": "amount",
+              "value": "={{ Number($json.value) || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "3b732c3f-fc8d-4977-b60f-15162cf27c84",
+              "name": "stalled",
+              "value": "={{ Number($json.daysInStage) >= Number($('Configuration').first().json.stalledAfterDays) ? 1 : 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f0e73715-86c5-4cb7-b7fd-8ee664b7008a",
+      "name": "Flag deals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "count",
+              "field": "dealId"
+            },
+            {
+              "aggregation": "sum",
+              "field": "amount"
+            },
+            {
+              "aggregation": "sum",
+              "field": "stalled"
+            }
+          ]
+        },
+        "fieldsToSplitBy": "stageId",
+        "options": {}
+      },
+      "id": "44c87cc5-6f02-4265-976b-d52f9ad9b87c",
+      "name": "Total deals per stage",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "id",
+              "field2": "stageId"
+            }
+          ]
+        },
+        "joinMode": "enrichInput1",
+        "options": {}
+      },
+      "id": "7628d93d-4456-42e7-b556-d82b8cce2c55",
+      "name": "Add totals to every stage",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1160,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "sortOrder",
+              "order": "ascending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e1fb5f49-2549-4277-9d23-f64c64cc0556",
+      "name": "Sort stages in pipeline order",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9e9aa111-2c43-4c32-9a5d-b33c67a51ad0",
+              "name": "Key",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') + ' | ' + $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "de9e0ce3-6070-486f-9f25-7545949f4ddc",
+              "name": "Date",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "b3957cf4-0dfb-4603-936b-9a8ef31aa408",
+              "name": "Stage",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "05ff7649-b217-49de-860d-ac17f31eb052",
+              "name": "Type",
+              "value": "={{ $json.isWon ? 'Won' : $json.isLost ? 'Lost' : 'Open' }}",
+              "type": "string"
+            },
+            {
+              "id": "9e77a544-f329-47ba-a32e-6379fe05b71d",
+              "name": "Deals",
+              "value": "={{ $json.count_dealId ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "f74e3546-14b1-413a-8164-3f8d3b738cfe",
+              "name": "Value",
+              "value": "={{ $json.sum_amount ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "e4e9b251-b375-4aeb-b32d-516ae3f53a62",
+              "name": "Stalled deals",
+              "value": "={{ ($json.isWon || $json.isLost) ? 0 : ($json.sum_stalled ?? 0) }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ac1bcd1f-935c-4cfa-b6c3-31fc592d7f2f",
+      "name": "Build pipeline rows",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Configuration').first().json.spreadsheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Configuration').first().json.pipelineSheetName }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Key"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "error"
+        }
+      },
+      "id": "99de9843-2f02-4ccd-9be2-9c8ceeb9e843",
+      "name": "Save pipeline rows",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1820,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "conversation",
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {
+          "channelType": "whatsapp",
+          "status": "open"
+        },
+        "simplify": true
+      },
+      "id": "f2e5a3fe-84b2-4dcc-b1d7-fc3d65728e2c",
+      "name": "Get open WhatsApp conversations",
+      "type": "n8n-nodes-chatagent.chatAgent",
+      "typeVersion": 3,
+      "position": [
+        2100,
+        60
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8de8bba6-72f7-44e3-be0f-3b472e49df3d",
+              "name": "conversationId",
+              "value": "={{ $json.id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "527c77ac-3593-4a5d-931b-40c0a3bbef0f",
+              "name": "unread",
+              "value": "={{ Number($json.unreadCount) > 0 ? 1 : 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "e2d99b20-9cc5-4844-986c-e6008af58010",
+              "name": "unassigned",
+              "value": "={{ $json.id && !$json.assignedUserId ? 1 : 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "96585432-41f7-4305-8382-6e41dd285fd6",
+              "name": "windowOpen",
+              "value": "={{ $json.sessionOpenUntil && new Date($json.sessionOpenUntil) > new Date() ? 1 : 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b50b7702-a026-41b0-b389-0283aadc9f51",
+      "name": "Flag conversations",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "count",
+              "field": "conversationId"
+            },
+            {
+              "aggregation": "sum",
+              "field": "unread"
+            },
+            {
+              "aggregation": "sum",
+              "field": "unassigned"
+            },
+            {
+              "aggregation": "sum",
+              "field": "windowOpen"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f5c38d0d-223a-465a-a6e6-ec11ed5149de",
+      "name": "Total the inbox",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        2540,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2106fda8-2049-409b-bb65-95adc3bdd3b5",
+              "name": "Date",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "bdc31c1e-bf70-4d1e-97e5-08bab84130af",
+              "name": "Open conversations",
+              "value": "={{ $json.count_conversationId ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "d1a0b067-8558-414e-9b81-4d1daa569abe",
+              "name": "Unread",
+              "value": "={{ $json.sum_unread ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "2dfbaf9e-1023-467b-8786-4a8890c80dcd",
+              "name": "Unassigned",
+              "value": "={{ $json.sum_unassigned ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "14b7ffbe-e756-49c1-bf9a-95010e348a93",
+              "name": "Reply window open",
+              "value": "={{ $json.sum_windowOpen ?? 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2456f69f-6e53-4ee5-a069-902c6983f2a8",
+      "name": "Build inbox row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2760,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Configuration').first().json.spreadsheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Configuration').first().json.inboxSheetName }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Date"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "error"
+        }
+      },
+      "id": "e5e7d63c-0303-4db7-89fa-77409f29bfe9",
+      "name": "Save inbox row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2980,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9f1d4e10-6267-4181-85b3-11027116d447",
+              "leftValue": "={{ Number($json.daysInStage) >= Number($('Configuration').first().json.stalledAfterDays) && $('Get pipeline stages').all().some((stage) => stage.json.id === $json.stageId && !stage.json.isWon && !stage.json.isLost) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1e2def37-4017-479a-9011-80d00a4c0a71",
+      "name": "Keep stalled open deals",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        520
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e776fbcb-e64d-4d1f-8571-c838d9320cff",
+              "name": "amount",
+              "value": "={{ Number($json.value) || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "58f5c283-74eb-44d4-a51d-238926ed3042",
+              "name": "line",
+              "value": "={{ $json.id ? '<li><a href=\"' + $('Configuration').first().json.appUrl + '/pipelines/' + $json.pipelineId + '/deals?dealId=' + $json.id + '\">' + String($json.title || 'Untitled deal').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</a>: ' + String($json.stageName ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + ', ' + $json.daysInStage + ' days in stage, ' + ($json.value ? Number($json.value).toLocaleString('en-US') + ' ' + ($json.currency ?? '') : 'no value set') + '</li>' : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a42f934f-c3ec-4505-80ee-56a44f3e1f48",
+      "name": "Format deal lines",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        940,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "amount",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1e0e9401-8e8a-49e8-8eb2-225aeb4f69e7",
+      "name": "Sort deals by value",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ $('Configuration').first().json.maxListItems }}"
+      },
+      "id": "1deffd6d-d7f4-4a47-a297-fcd8642b2d2e",
+      "name": "Keep top deals",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "concatenate",
+              "field": "line",
+              "separateBy": "\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fc296f88-fb37-4ebd-bdc8-dd8f726df611",
+      "name": "Join deal list",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0558c179-917e-4757-b88c-5c3ad494bc17",
+              "leftValue": "={{ Number($json.unreadCount) > 0 && Boolean($json.sessionOpenUntil) && new Date($json.sessionOpenUntil) > new Date() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "27499f23-9915-4a4c-b5c8-fcb1a6661288",
+      "name": "Keep unread with open window",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2320,
+        520
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "sessionOpenUntil",
+              "order": "ascending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "935407a6-1955-49ca-a7e1-375313a5d635",
+      "name": "Sort by closing time",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ $('Configuration').first().json.maxListItems }}"
+      },
+      "id": "48fd4e24-fb3c-4c1c-88e8-b22077f1ebd6",
+      "name": "Keep top conversations",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        2680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "641a68e1-3843-4274-8030-c104d3bebd92",
+              "name": "line",
+              "value": "={{ $json.id ? '<li><a href=\"' + $('Configuration').first().json.appUrl + '/inbox?id=' + $json.id + '\">' + String($json.contactDisplayName || 'Unknown contact').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</a>: ' + $json.unreadCount + ' unread, reply window closes ' + DateTime.fromISO($json.sessionOpenUntil).setZone($now.zoneName).toFormat('ccc HH:mm') + '</li>' : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ebe95e12-6aa0-4825-af2c-6c4c1b2738d1",
+      "name": "Format conversation lines",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2860,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "concatenate",
+              "field": "line",
+              "separateBy": "\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0d4c2510-4c26-4b9f-9115-32359a59eab8",
+      "name": "Join conversation list",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "id": "2ab2952a-ec75-40a4-a606-19b357db4560",
+      "name": "Wait for lists and saved rows",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3280,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fb5264d6-3901-464a-88d6-b49c75f57f8b",
+              "name": "subject",
+              "value": "={{ 'Sales priorities for ' + $now.toFormat('cccc, d LLLL') }}",
+              "type": "string"
+            },
+            {
+              "id": "d1bf136e-dcae-4e86-956b-3336459b040b",
+              "name": "html",
+              "value": "={{ '<h2>1. Reply first</h2><p>Unread WhatsApp conversations that can still get a free reply.</p>' + ($('Join conversation list').first().json.concatenated_line ? '<ul>' + $('Join conversation list').first().json.concatenated_line + '</ul>' : '<p>Nothing is waiting inside an open reply window.</p>') + '<h2>2. Move these stalled deals</h2>' + ($('Join deal list').first().json.concatenated_line ? '<ul>' + $('Join deal list').first().json.concatenated_line + '</ul>' : '<p>No open deal has stalled.</p>') + '<h2>Pipeline today</h2><table cellpadding=\"4\"><tr><th align=\"left\">Stage</th><th align=\"right\">Deals</th><th align=\"right\">Value</th><th align=\"right\">Stalled</th></tr>' + $('Build pipeline rows').all().map((row) => '<tr><td>' + String(row.json.Stage).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</td><td align=\"right\">' + row.json.Deals + '</td><td align=\"right\">' + Number(row.json.Value).toLocaleString('en-US') + '</td><td align=\"right\">' + row.json['Stalled deals'] + '</td></tr>').join('') + '</table><p>WhatsApp inbox: ' + $('Build inbox row').first().json['Open conversations'] + ' open, ' + $('Build inbox row').first().json.Unread + ' unread, ' + $('Build inbox row').first().json.Unassigned + ' unassigned.</p>' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "12689235-56d6-48ea-bbb6-baabdc99af12",
+      "name": "Build email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3500,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Configuration').first().json.emailTo }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d8b930f2-df4e-4bc1-82d6-a1629eb37b7a",
+      "name": "Send priority email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3720,
+        60
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 8:00": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Get pipeline stages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get pipeline stages": {
+      "main": [
+        [
+          {
+            "node": "Add totals to every stage",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get pipeline deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get pipeline deals": {
+      "main": [
+        [
+          {
+            "node": "Flag deals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Keep stalled open deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag deals": {
+      "main": [
+        [
+          {
+            "node": "Total deals per stage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Total deals per stage": {
+      "main": [
+        [
+          {
+            "node": "Add totals to every stage",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Add totals to every stage": {
+      "main": [
+        [
+          {
+            "node": "Sort stages in pipeline order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort stages in pipeline order": {
+      "main": [
+        [
+          {
+            "node": "Build pipeline rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build pipeline rows": {
+      "main": [
+        [
+          {
+            "node": "Save pipeline rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save pipeline rows": {
+      "main": [
+        [
+          {
+            "node": "Get open WhatsApp conversations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get open WhatsApp conversations": {
+      "main": [
+        [
+          {
+            "node": "Flag conversations",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Keep unread with open window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag conversations": {
+      "main": [
+        [
+          {
+            "node": "Total the inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Total the inbox": {
+      "main": [
+        [
+          {
+            "node": "Build inbox row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build inbox row": {
+      "main": [
+        [
+          {
+            "node": "Save inbox row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep stalled open deals": {
+      "main": [
+        [
+          {
+            "node": "Format deal lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format deal lines": {
+      "main": [
+        [
+          {
+            "node": "Sort deals by value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort deals by value": {
+      "main": [
+        [
+          {
+            "node": "Keep top deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep top deals": {
+      "main": [
+        [
+          {
+            "node": "Join deal list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep unread with open window": {
+      "main": [
+        [
+          {
+            "node": "Sort by closing time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort by closing time": {
+      "main": [
+        [
+          {
+            "node": "Keep top conversations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep top conversations": {
+      "main": [
+        [
+          {
+            "node": "Format conversation lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format conversation lines": {
+      "main": [
+        [
+          {
+            "node": "Join conversation list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join conversation list": {
+      "main": [
+        [
+          {
+            "node": "Wait for lists and saved rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join deal list": {
+      "main": [
+        [
+          {
+            "node": "Wait for lists and saved rows",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Save inbox row": {
+      "main": [
+        [
+          {
+            "node": "Wait for lists and saved rows",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Wait for lists and saved rows": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send priority email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -5,6 +5,9 @@ import type { INodeProperties } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 import { ChatAgent } from '../nodes/ChatAgent/ChatAgent.node';
 import leadForm from '../templates/lead-form-to-crm-deal.json';
+import pipelineSnapshot from '../templates/daily-pipeline-snapshot-google-sheets.json';
+import companyEnrichment from '../templates/new-contact-company-enrichment.json';
+import notionHandover from '../templates/won-deal-notion-handover.json';
 import stalledDeals from '../templates/stalled-deal-next-step-tasks.json';
 import telegramLeads from '../templates/telegram-sales-lead-logger.json';
 import replyWindow from '../templates/whatsapp-reply-window-alerts.json';
@@ -27,6 +30,9 @@ type Template = {
 
 const TEMPLATES = {
 	'lead-form-to-crm-deal': leadForm,
+	'daily-pipeline-snapshot-google-sheets': pipelineSnapshot,
+	'new-contact-company-enrichment': companyEnrichment,
+	'won-deal-notion-handover': notionHandover,
 	'stalled-deal-next-step-tasks': stalledDeals,
 	'telegram-sales-lead-logger': telegramLeads,
 	'whatsapp-reply-window-alerts': replyWindow,
@@ -262,31 +268,38 @@ describe('whatsapp-reply-window-alerts logic', () => {
 describe('stalled-deal-next-step-tasks logic', () => {
 	const template = load('stalled-deal-next-step-tasks');
 
-	it('picks open, stalled deals without a next task, longest first, up to the cap', () => {
-		const deal = (id: string, daysInStage: number, extra: Json = {}) => ({
-			id,
-			daysInStage,
-			stageId: 'open',
-			nextTask: null,
-			...extra,
-		});
+	it('picks open, stalled deals, longest first', () => {
+		const deal = (id: string, daysInStage: number, stageId = 'open') => ({ id, daysInStage, stageId });
 		const picked = runCode(
 			template,
 			'Pick stalled deals',
-			[
-				deal('a', 8),
-				deal('b', 30),
-				deal('c', 12),
-				deal('fresh', 2),
-				deal('won', 40, { stageId: 'won' }),
-				deal('planned', 40, { nextTask: { id: 't' } }),
-			],
+			[deal('a', 8), deal('b', 30), deal('c', 12), deal('fresh', 2), deal('won', 40, 'won')],
 			{
 				Configuration: [{ stalledAfterDays: 7, maxDealsPerRun: 2 }],
 				'Get pipeline stages': [{ id: 'open' }, { id: 'won', isWon: true }],
 			},
 		);
-		expect(picked.map(({ id }) => id)).toEqual(['b', 'c']);
+		expect(picked.map(({ id }) => id)).toEqual(['b', 'c', 'a']);
+	});
+
+	it('keeps deals without a next task, up to the cap, and skips deals it could not look up', () => {
+		const kept = runCode(
+			template,
+			'Keep deals without a next task',
+			[
+				{ id: 'planned', nextTask: { id: 't' } },
+				{ id: 'b', nextTask: null },
+				{ id: 'c', nextTask: null },
+				{ id: 'a', nextTask: null },
+				{ id: 'other-deal-of-contact', nextTask: null },
+				{},
+			],
+			{
+				Configuration: [{ stalledAfterDays: 7, maxDealsPerRun: 2 }],
+				'Pick stalled deals': [{ id: 'planned' }, { id: 'missing' }, { id: 'b' }, { id: 'c' }, { id: 'a' }],
+			},
+		);
+		expect(kept.map(({ id }) => id)).toEqual(['b', 'c']);
 	});
 
 	it('uses the most recent conversation, or reports none', () => {
@@ -461,5 +474,58 @@ describe('telegram-sales-lead-logger logic', () => {
 			rows: [],
 			reply: 'Budi &lt;Acme&gt; &amp; Ani',
 		});
+	});
+});
+
+describe('new-contact-company-enrichment logic', () => {
+	const template = load('new-contact-company-enrichment');
+	const Configuration = [{ ignoredEmailDomains: 'gmail.com, Yahoo.com', maxPageCharacters: 120 }];
+	const at = (name: string, domain: string) => `${name}\u0040${domain}`;
+
+	it('keeps new contacts with a work email and no company', () => {
+		const contact = (id: string, email: unknown, extra: Json = {}) => ({ id, displayName: id, email, ...extra });
+		const picked = runCode(template, 'Pick work email domains', [], {
+			Configuration,
+			'New contact': [
+				contact('work', at(' Rina', 'Acme.CO.id ')),
+				contact('free', at('rina', 'gmail.com')),
+				contact('listed', at('rina', 'yahoo.com')),
+				contact('linked', at('rina', 'acme.co.id'), { companyId: 'c1' }),
+				contact('none', null),
+				contact('ip', at('rina', '10.0.0.1')),
+				contact('local', at('rina', 'intranet.local')),
+				contact('bare', at('rina', 'localhost')),
+			],
+		});
+		expect(picked).toEqual([{ contactId: 'work', displayName: 'work', domain: 'acme.co.id' }]);
+	});
+
+	it('matches a company on its exact domain only', () => {
+		const match = (companies: Json[]) =>
+			runCode(template, 'Match company', companies, { 'For each contact': [{ domain: 'acme.com' }] })[0];
+		expect(match([{}])).toEqual({ hasCompany: false, id: '' });
+		expect(match([{ id: 'a', domain: 'notacme.com' }, { id: 'b', name: 'acme.com' }]).hasCompany).toBe(false);
+		expect(match([{ id: 'a', domain: 'shop.acme.com' }, { id: 'b', domain: 'ACME.com' }])).toEqual({
+			hasCompany: true,
+			id: 'b',
+		});
+	});
+
+	it('reduces a page to its text and flags pages with too little', () => {
+		const extract = (data?: string) =>
+			runCode(template, 'Extract page text', [data === undefined ? { error: 'ENOTFOUND' } : { data }], {
+				Configuration,
+			})[0];
+		const page =
+			'<html><head><title>Acme &amp; Co</title><meta name="description" content="Solar for shops">' +
+			'<style>p{color:red}</style><script>ignore("me")</script></head><body><!-- hidden -->' +
+			`<p>${'We install solar panels. '.repeat(10)}</p></body></html>`;
+		const { hasText, pageText } = extract(page) as { hasText: boolean; pageText: string };
+		expect(hasText).toBe(true);
+		expect(pageText).toContain('Title: Acme & Co\nDescription: Solar for shops\n');
+		expect(pageText).not.toMatch(/ignore|color|hidden|</);
+		expect(pageText).toHaveLength(120);
+		expect(extract('<html><body>Moved</body></html>').hasText).toBe(false);
+		expect(extract().hasText).toBe(false);
 	});
 });

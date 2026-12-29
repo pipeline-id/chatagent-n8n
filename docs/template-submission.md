@@ -65,8 +65,9 @@ This workflow helps <audience> <outcome>. It starts when <trigger>, then
 <What happens to incomplete or failed records.>
 
 ### Setup
-1. This template needs a self-hosted n8n instance. Install the community node
-   package `n8n-nodes-chatagent` (tested with version <x.y.z> on n8n <version>):
+1. Install the verified community node package `n8n-nodes-chatagent` from the
+   nodes panel, on n8n Cloud or self-hosted n8n (tested with version <x.y.z> on
+   n8n <version>):
    https://docs.n8n.io/integrations/community-nodes/installation/
 2. In ChatAgent, open Settings → Organization → API keys and create a key with
    these scopes: <scopes>. Add it to n8n as a ChatAgent API credential.
@@ -84,7 +85,7 @@ This workflow helps <audience> <outcome>. It starts when <trigger>, then
 ### Community node requirements
 
 - Name the package, state the version you tested, and link the installation guide. The latest npm release is 2.0.0 as of 2026-12-29.
-- Say that the template needs **self-hosted n8n**. n8n has approved the package, but it was not live in the verified community node registry on 2026-12-29, and it won't run on n8n Cloud until it is. Check again before each submission.
+- Say that the package is a **verified community node**, so the template runs on n8n Cloud as well as self-hosted n8n. Version 2.0.0 went live in the verified registry on 2026-12-29. n8n rolls out later npm releases about every two weeks, so don't require a version newer than the one that is live.
 - Include the workflow image, and keep the setup steps in text as well.
 
 ### Data that leaks into the exported JSON
@@ -102,8 +103,11 @@ This workflow helps <audience> <outcome>. It starts when <trigger>, then
 | Contact writes | Phones must be in E.164 format, such as `+6281234567890`. Otherwise the API returns 400. |
 | Contact syncing | Use Create or Update, which matches on phone, then email. If both have changed, it creates a new contact. Plain Create returns 409 for an existing email or phone. |
 | Deal / Create | It returns 409 if the contact already has an open deal, unless Close Existing Deal is set. |
+| Deal / Get Many | It returns `daysInStage` but never `nextTask`. Only Contact / Get Deals returns a deal's next task. |
 | Deal / Move | It triggers pipeline automation. Deal / Update doesn't. |
+| Custom fields | The API saves only keys the organization has defined for that record type and drops the rest without an error. List the fields to create in Setup. |
 | Company operations | They need a ChatAgent plan with company management, or the API returns 403. |
+| Company / Create or Update | It matches on domain, then name, and a name match overwrites that company's domain. Use Create after checking the domain when names may repeat. |
 | Company address operations | Avoid them. They return 401 with an API key. |
 | Conversation / Send Message | It reaches a real customer. Put a red warning note on it. |
 | WhatsApp template messages | They can't be sent from the node. |
@@ -150,7 +154,7 @@ Some matches are harmless, such as the IDs n8n gives to Edit Fields rows. The se
 **Community node**
 
 - [ ] The package name, tested version, and installation link are included.
-- [ ] Self-hosting is stated, after rechecking the package's verification status.
+- [ ] The setup says the node is verified, and the required version is no newer than the live one.
 - [ ] Required API key scopes and plan features are listed.
 - [ ] A workflow image is ready.
 

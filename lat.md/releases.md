@@ -17,9 +17,9 @@ Both workflows pin Node 24, because `isolated-vm` (via `@n8n/node-cli`) doesn't 
 
 ## n8n verification
 
-Verified nodes can be installed on n8n Cloud, not only on self-hosted n8n. The package is approved in the [n8n Creator Portal](https://creators.n8n.io/nodes/n8n-nodes-chatagent/integration) and waiting for its launch.
+Verified nodes can be installed on n8n Cloud, not only on self-hosted n8n. The package is verified and live: the [n8n Creator Portal](https://creators.n8n.io/nodes) showed version 2.0.0 as live on 2026-12-29.
 
-After launch, n8n watches npm and rolls out new versions itself after a brief guideline check. New nodes and updates both ship about every two weeks, around the beginning and middle of the month, so an npm release doesn't reach verified users at once.
+n8n watches npm and rolls out new versions itself after a brief guideline check. New nodes and updates both ship about every two weeks, around the beginning and middle of the month, so an npm release doesn't reach verified users at once.
 
 Every release therefore has to keep meeting the [verification guidelines](https://docs.n8n.io/connect/create-nodes/build-your-node/reference/verification-guidelines.md). The ones that constrain this package:
 
