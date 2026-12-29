@@ -205,6 +205,51 @@ describe('lead-form-to-crm-deal logic', () => {
 	});
 });
 
+describe('lead-form-to-crm-deal scoring', () => {
+	const template = load('lead-form-to-crm-deal');
+	const prepare = (scored: Json, known: Json = { hasOpenDeal: false, id: '', pipelineId: '' }) =>
+		runCode(template, 'Prepare task and alert', [scored], {
+			Configuration: [{ pipelineId: 'p1', appUrl: 'https://app.chatagent.so' }],
+			'Check and clean lead': [{ name: 'Alex <!channel>' }],
+			'Find open deal': [known],
+			...(known.hasOpenDeal ? {} : { 'Create deal': [{ id: 'new' }] }),
+		})[0];
+	const hot = { output: { rating: 'hot', reason: 'Needs <b>20</b> seats', nextStep: 'Call Alex' } };
+
+	it('turns a rating into a task and an escaped alert for a new deal', () => {
+		const result = prepare(hot);
+		expect(result).toMatchObject({ dealId: 'new', pipelineId: 'p1', taskTitle: 'Call Alex' });
+		expect(result.slackText).toContain('*Hot lead: Alex &lt;!channel&gt;*');
+		expect(result.slackText).toContain('&lt;b&gt;20&lt;/b&gt;');
+		expect(result.slackText).toContain(
+			'<https://app.chatagent.so/pipelines/p1/deals?dealId=new|Open deal>',
+		);
+	});
+
+	it('links to the existing deal, in its own pipeline', () => {
+		const result = prepare(hot, { hasOpenDeal: true, id: 'd9', pipelineId: 'p2' });
+		expect(result).toMatchObject({ dealId: 'd9', pipelineId: 'p2' });
+		expect(result.slackText).toContain('already has an open deal');
+	});
+
+	it.each([[{ error: 'overloaded' }], [{ output: { rating: 'urgent' } }]])(
+		'still produces a task and alert when scoring returns %j',
+		(scored) => {
+			const result = prepare(scored);
+			expect(result.taskTitle).toBe('Reply to Alex <!channel>');
+			expect(result.slackText).toContain('*Lead not scored: Alex');
+		},
+	);
+
+	it('saves the deal before calling AI or Slack, and survives their failure', () => {
+		expect(template.connections['Add enquiry note to deal'].main[0][0].node).toBe('Score lead');
+		for (const name of ['Score lead', 'Save next step as task', 'Alert sales in Slack']) {
+			const node = template.nodes.find((candidate) => candidate.name === name);
+			expect((node as unknown as Json).onError, name).toBe('continueRegularOutput');
+		}
+	});
+});
+
 describe('whatsapp-reply-window-alerts logic', () => {
 	const template = load('whatsapp-reply-window-alerts');
 	const Configuration = [{ alertMinutesBeforeClose: 120, appUrl: 'https://app.chatagent.so' }];

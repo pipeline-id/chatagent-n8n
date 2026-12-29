@@ -12,6 +12,8 @@ References to a loop's current item use `.first(1)` rather than `.item`, because
 
 `lead-form-to-crm-deal.json` turns form submissions into one open deal per contact, since chatagent-api refuses a second open deal with 409.
 
+After the deal is saved, Claude rates the lead against the ideal customer in Configuration, and the suggested next step becomes a task and a Slack alert. Scoring, the task and Slack continue on error, so none of them can lose a lead or show the visitor an error. A rating outside hot, warm or cold counts as not scored. Form text is escaped before it reaches Slack.
+
 It converts phones to E.164, upserts the contact, then compares the contact's deals with the won and lost stages of every pipeline. An open deal gets a note; otherwise a deal is created. It checks first instead of catching the 409, so other API errors still stop the run.
 
 ## WhatsApp reply window alerts
