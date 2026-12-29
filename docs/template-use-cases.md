@@ -53,7 +53,80 @@ File: [`daily-pipeline-snapshot-google-sheets.json`](../templates/daily-pipeline
 | Google Sheets: Append or Update Row | Saves rows, matched on a key column |
 | Gmail: Send a Message | Sends the priority email |
 
-**Test result:** run on n8n Cloud against a real workspace. The sheet received nine stage rows and one inbox row, a rerun updated them in place, and the email body was built with five conversations and ten deals. Gmail accepted and sent the message.
+**Test result:** run end to end on n8n Cloud against a real workspace: sheet rows written, rerun updated in place, email sent through Gmail. Details under Proof below.
+
+**Status:** submitted to the n8n template library on 2026-12-29 (creator portal template 26888), under human review. It is the first template of the set that has been proven end to end.
+
+### The story, for an article
+
+A sales team that sells over WhatsApp starts every day with the same two questions. "Who do I answer first?" and "Are we doing better than last month?" The CRM holds the answer to both, but nobody has time to dig for it at 8 in the morning, and the board forgets yesterday as soon as a deal moves.
+
+The first question has a deadline built in. WhatsApp lets a business reply freely for only 24 hours after the customer's last message. After that, the team needs a paid, pre-approved template message. An unread chat with six hours left is worth more attention than one with twenty-three.
+
+The second question needs history that a board does not keep. A sheet with one row per stage per day is enough to chart it.
+
+Both answers come from the same two API reads, so the workflow reads once and writes twice.
+
+### How the data flows
+
+```text
+Schedule (08:00)
+  -> ChatAgent: stages + deals of one pipeline
+  -> ChatAgent: open WhatsApp conversations
+       |
+       |-- Log:   totals per stage  -> Google Sheets "Pipeline" tab
+       |          inbox counts      -> Google Sheets "WhatsApp inbox" tab
+       |
+       '-- Email: unread chats with an open reply window, soonest to close first
+                  stalled open deals, highest value first
+                  -> wait for the sheet to be saved -> Gmail
+```
+
+### What the email looks like
+
+Example with made-up data:
+
+```text
+Subject: Sales priorities for Tuesday, 29 December
+
+1. Reply first
+   Unread WhatsApp conversations that can still get a free reply.
+   - Budi Santoso: 6 unread, reply window closes Wed 05:45
+   - Acme Logistics: 3 unread, reply window closes Wed 14:27
+
+2. Move these stalled deals
+   - Acme annual plan: Proposal, 86 days in stage, 30,000,000 IDR
+   - Website redesign: Qualified, 50 days in stage, 20,000,000 IDR
+
+Pipeline today
+   Stage       Deals   Value        Stalled
+   New         45      25,000,000   45
+   Proposal    5       51,000,000   5
+   Won         5       219,700,000  0
+
+WhatsApp inbox: 505 open, 283 unread, 425 unassigned.
+```
+
+Each name and deal title links to the conversation or deal in ChatAgent.
+
+### Design decisions worth explaining
+
+- **Read once, write twice.** The email and the sheet are built from the same items of the same run, so their numbers can never disagree.
+- **Email last.** A Merge node waits for both lists and for the saved inbox row. If the sheet write fails, no email goes out claiming a log that does not exist.
+- **Sorted by deadline, not by age.** Conversations are ordered by when the reply window closes, because that is when replying starts to cost money.
+- **Sorted by value for deals.** A list capped at ten has to choose, and the largest stalled deals are the costliest to lose.
+- **Safe to rerun.** Append or Update on a date key means a manual rerun fixes today's rows instead of doubling them.
+- **Read-only on the CRM.** The workflow cannot change a deal or message a customer, so it is safe to try on a live workspace.
+- **No Code nodes and no AI.** Only Edit Fields, Filter, Sort, Limit, Summarize and Merge, so a non-developer can follow and change it, and a run costs nothing beyond the API calls.
+- **Escaped output.** Contact names and deal titles are HTML-escaped before they go into the email.
+
+### Proof
+
+Run on n8n Cloud on 2026-12-29 against a real ChatAgent workspace with one pipeline of nine stages:
+
+- nine stage rows and one inbox row written to the sheet; a second run on the same day updated them in place;
+- one email delivered through Gmail with five conversations to reply to, ten stalled deals and the stage table;
+- the whole run took about seven seconds.
 
 **Article angles:** one CRM read, two outputs (act today, learn over time); a morning priority list built from the WhatsApp 24-hour window; a no-code pipeline trend report; idempotent daily logging with Append or Update.
 
