@@ -88,7 +88,7 @@ Every operation exposes an `action` and `description` used by n8n's AI Agent to 
 
 Complete workflows to import with n8n's **Import from File**. Setup steps are in each workflow's yellow note.
 
-- [Lead form to CRM deal](templates/lead-form-to-crm-deal.json) — cleans form leads, matches the contact, and keeps one open deal per person.
+- [Lead form to CRM deal](templates/lead-form-to-crm-deal.json) — cleans form leads, keeps one open deal per person, then has Claude rate the lead, saves the next step as a task and alerts Slack.
 - [WhatsApp reply window alerts](templates/whatsapp-reply-window-alerts.json) — posts to Slack before the 24-hour reply window of an unanswered conversation closes.
 - [Stalled deal next-step tasks](templates/stalled-deal-next-step-tasks.json) — Claude reads the latest conversation of each stalled deal and adds a suggested task.
 
